@@ -1,4 +1,16 @@
 @tailwind base;@tailwind components;@tailwind utilities;
-body{@apply bg-bg text-slate-200 antialiased;background:linear-gradient(180deg,#1b2838 0,#171a21 400px) no-repeat #171a21}
-.card{@apply rounded-lg bg-panel/70 border border-white/5 hover:border-accent/60 transition p-4}
-.btn{@apply inline-block rounded bg-gradient-to-r from-brand to-accent px-4 py-2 font-semibold text-white hover:brightness-110}
+@layer base{
+  body{@apply bg-bg text-slate-200 antialiased font-sans}
+  :focus-visible{outline:2px solid #c8f24a;outline-offset:2px;border-radius:8px}
+  ::selection{background:#c8f24a;color:#0b0d10}
+}
+@layer components{
+  .card{@apply rounded-2xl bg-panel border border-line shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-accent/50}
+  .btn{@apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-ink transition duration-200 hover:brightness-110 hover:shadow-glow active:scale-[.98]}
+  .btn-ghost{@apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-panel px-4 py-2.5 text-sm font-semibold text-slate-100 transition duration-200 hover:border-accent/60 hover:text-white}
+  .input{@apply w-full rounded-xl border border-line bg-panel2 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 transition focus:border-accent/70 outline-none}
+  .chip{@apply inline-flex items-center rounded-full border border-line bg-panel px-3.5 py-1.5 text-sm text-slate-300 transition hover:border-accent/60 hover:text-white}
+  .chip-on{@apply border-accent bg-accent text-ink hover:text-ink font-semibold}
+  .skel{@apply animate-pulse rounded-2xl bg-panel2}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
