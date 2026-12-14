@@ -1,0 +1,4 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{@apply bg-bg text-slate-200 antialiased;background:linear-gradient(180deg,#1b2838 0,#171a21 400px) no-repeat #171a21}
+.card{@apply rounded-lg bg-panel/70 border border-white/5 hover:border-accent/60 transition p-4}
+.btn{@apply inline-block rounded bg-gradient-to-r from-brand to-accent px-4 py-2 font-semibold text-white hover:brightness-110}
