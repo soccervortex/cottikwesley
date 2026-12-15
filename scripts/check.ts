@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "mp-check-"));
 (async () => {
   const cat = JSON.parse(fs.readFileSync("data/catalog.json", "utf8"));
+  const seen = new Set<string>(cat.mods.map((m: any) => m.origin + "\0" + m.originId));
+  if (fs.existsSync("data/catalog")) for (const f of fs.readdirSync("data/catalog")) for (const m of JSON.parse(fs.readFileSync("data/catalog/" + f, "utf8")).mods || []) if (!seen.has(m.origin + "\0" + m.originId)) { seen.add(m.origin + "\0" + m.originId); cat.mods.push(m); }
   // 1. Every imported mod shows source, author and license.
   const miss = cat.mods.filter((m: any) => !/^https:\/\//.test(m.originUrl) || !m.author?.name || !m.license || !m.origin);
   assert.equal(miss.length, 0, `imported mods without source/author/license: ${miss.map((m: any) => m.name).join(", ")}`);

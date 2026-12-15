@@ -12,12 +12,18 @@ const ts = (iso: string) => (iso || new Date().toISOString()).replace("T", " ").
 
 /** Load data/catalog.json (written by scripts/import) into the database. Idempotent: rerunning updates source fields and keeps download counts earned on this site. */
 export function loadCatalog(d: Database, force = false): { games: number; mods: number } | null {
-  const file = path.join(process.cwd(), "data", "catalog.json");
-  if (!fs.existsSync(file)) return null;
+  const dataDir = path.join(process.cwd(), "data"), file = path.join(dataDir, "catalog.json"), partDir = path.join(dataDir, "catalog");
+  const parts = fs.existsSync(partDir) ? fs.readdirSync(partDir).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(partDir, f)) : [];
+  if (!fs.existsSync(file) && !parts.length) return null;
   const done = d.prepare("PRAGMA user_version").get() as { user_version: number };
-  const key = Math.floor(fs.statSync(file).mtimeMs / 1000) % 2_000_000_000;
+  let sig = 0; for (const f of [file, ...parts]) if (fs.existsSync(f)) { const s = fs.statSync(f); sig = (sig * 31 + Math.floor(s.mtimeMs / 1000) + s.size) % 2_000_000_000; }
+  const key = sig;
   if (!force && done.user_version === key) return null;
-  const cat = JSON.parse(fs.readFileSync(file, "utf8")) as { games: CG[]; mods: CM[] };
+  // Base catalog.json plus split part files in data/catalog/ (one per game, written by npm run batch:import). Parts win on conflicts.
+  const base = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as { games: CG[]; mods: CM[] }) : { games: [], mods: [] };
+  const gm = new Map(base.games.map((g) => [g.slug, g])), mm = new Map(base.mods.map((m) => [m.origin + "\0" + m.originId, m])), creators = new Map<string, { bio?: string }>();
+  for (const f of parts) { const p = JSON.parse(fs.readFileSync(f, "utf8")); if (p.game) gm.set(p.game.slug, p.game); for (const m of p.mods || []) mm.set(m.origin + "\0" + m.originId, m); for (const c of p.creators || []) creators.set(`${c.origin}:${c.name.toLowerCase()}`, c); }
+  const cat = { games: [...gm.values()], mods: [...mm.values()] };
   let n = 0;
   d.transaction(() => {
     // Remove the old demo content (sample mods, sample creators, invented games).
@@ -35,7 +41,7 @@ export function loadCatalog(d: Database, force = false): { games: number; mods: 
       let name = a.name.replace(/[^\w.\- ]/g, "").trim().slice(0, 30) || "creator";
       if (d.prepare("SELECT 1 FROM users WHERE username=?").get(name)) name = `${name}-${origin}`.slice(0, 40);
       for (let i = 2; d.prepare("SELECT 1 FROM users WHERE username=?").get(name); i++) name = `${name.replace(/-\d+$/, "")}-${i}`;
-      const bio = `Creator on ${origin === "github" ? "GitHub" : origin === "umod" ? "uMod" : origin === "steam" ? "the Steam Workshop" : "Modrinth"}. Their mods are listed here with credit and a link to the original page.`;
+      const bio = creators.get(k)?.bio || `Creator on ${origin === "github" ? "GitHub" : origin === "umod" ? "uMod" : origin === "steam" ? "the Steam Workshop" : origin === "thunderstore" ? "Thunderstore" : "Modrinth"}. Their mods are listed here with credit and a link to the original page.`;
       return Number(d.prepare("INSERT INTO users(username,email,password_hash,bio,hue,avatar_url,external_url,external_key,imported) VALUES(?,?,?,?,?,?,?,?,1)").run(name, `${crypto.createHash("sha1").update(k).digest("hex").slice(0, 16)}@imported.invalid`, "imported$unusable$" + crypto.randomBytes(8).toString("hex"), bio, parseInt(crypto.createHash("md5").update(k).digest("hex").slice(0, 4), 16) % 360, a.avatar, a.url, k).lastInsertRowid);
     };
     const insM = d.prepare(`INSERT INTO mods(slug,name,summary,description,category,game_slug,author_id,license,source_url,issues_url,icon_url,gallery,tags,origin,origin_id,origin_url,origin_author,origin_author_url,origin_downloads,origin_followers,status,is_seed,created_at,updated_at)

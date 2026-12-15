@@ -65,3 +65,20 @@ Auth: `POST /auth/register|login|logout|forgot|reset|verify|resend`, `GET /auth/
 
 ## Docs
 `RESEARCH.md` (competitor notes), `PLAN.md` (features and data model), `DESIGN.md` (visual system).
+
+
+## Batch import (big catalog)
+The catalog is split: `data/catalog.json` (base) plus one part file per game in `data/catalog/<game>.json`. The app merges them on start (parts win) and never deletes accounts, uploads or comments.
+
+**Batch files** (`.jsonl`, one record per line with `"type": "game" | "creator" | "mod"`, or `.json` with `games`, `creators`, `mods` arrays). Schema and rules: `data/batch/examples/template.json` and `scripts/batch/schema.ts`. Every mod needs `origin`, `originId`, `originUrl`, `author` (name and profile url), `license`, at least one version with an https `externalUrl`. Images may be https URLs: the importer downloads them as small webp (icon 192px, gallery 800px, avatar 96px). Example: `data/batch/examples/example.jsonl`.
+
+```
+npm run batch:import data/batch/generated      # file or folder: validate, dedupe, write data/catalog, report
+npm run batch:import file.jsonl --dry          # validate only
+npm run batch:split big.jsonl --size 200       # split into parts; run the import on the folder
+npm run batch:import data/batch/big.parts      # rerun after an interruption: finished records are skipped (--fresh ignores progress)
+npm run import:load                            # load into the database (also automatic on app start)
+```
+Duplicates (same `origin` + `originId`) update in place, identical records count as unchanged. Nothing is ever removed.
+
+**Fetching real data**: `npm run bulk steam|modrinth [limit]` writes batch files to `data/batch/generated/` (Steam Workshop for many games, more Modrinth mods (Thunderstore is not used: not an approved source)) using public APIs with a `modplatform-importer` User-Agent and delays. Rerunning skips what is already in the output.
