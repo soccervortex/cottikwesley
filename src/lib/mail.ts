@@ -1,10 +1,11 @@
+import { SITE_URL } from "@/lib/site";
 import net from "node:net";
 import tls from "node:tls";
 
 /** Outgoing mail. RESEND_API_KEY (Resend HTTP API) or SMTP_HOST (plain SMTP, implicit TLS on 465 or STARTTLS). MAIL_FROM is the sender.
  *  Without either, nothing is sent and the message (including links) is written to the server log. */
 export const mailEnabled = () => !!(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
-export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+export const siteUrl = () => SITE_URL;
 const from = () => process.env.MAIL_FROM || "ModPlatform <noreply@localhost>";
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ");
 
