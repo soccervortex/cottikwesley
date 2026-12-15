@@ -1,19 +1,23 @@
 "use client";
-import { useRef, useState } from "react";
-import Link from "next/link";
-import { Filter } from "./Icons";
-type Opt = { game: string; q: string; category: string; version: string; loader: string; sort: string };
-export default function Filters({ v, games, cats, versions, loaders }: { v: Opt; games: string[]; cats: string[]; versions: string[]; loaders: string[] }) {
-  const f = useRef<HTMLFormElement>(null);
-  const [open, setOpen] = useState(false);
-  const n = [v.game, v.category, v.version, v.loader].filter(Boolean).length;
-  const go = () => f.current?.requestSubmit();
-  const radio = (name: keyof Opt, items: string[], title: string) => (<fieldset><legend className="eyebrow mb-2">{title}</legend><div className="space-y-0.5">
-    {["", ...items].map((i) => <label key={i} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm text-soft hover:bg-s2 has-[:checked]:text-ink"><input type="radio" name={name} value={i} defaultChecked={v[name] === i || (!v[name] && !i)} onChange={go} className="h-3.5 w-3.5 accent-[#6d78e0]" />{i || "Any"}</label>)}</div></fieldset>);
-  return (<div><button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="btn-ghost w-full lg:hidden"><Filter /> Filters{n > 0 && <span className="rounded-full bg-accent px-1.5 text-xs text-white">{n}</span>}</button>
-  <form ref={f} action="/mods" aria-label="Filters" className={`space-y-6 pt-4 lg:block lg:pt-0 ${open ? "block" : "hidden"}`}>
-    <div className="lg:hidden"><label htmlFor="mq" className="sr-only">Search</label><input id="mq" name="q" defaultValue={v.q} placeholder="Search within results" className="input" /></div>
-    <input type="hidden" name="sort" value={v.sort} />
-    {radio("game", games, "Game")}{radio("category", cats, "Category")}{radio("version", versions, "Game version")}{radio("loader", loaders, "Loader")}
-    <div className="flex gap-2"><button className="btn flex-1 lg:hidden"><Filter /> Apply</button><Link href="/mods" className="btn-ghost flex-1">Reset</Link></div></form></div>);
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { SORTS } from "@/lib/sorts";
+type G = { slug: string; name: string; loaders: string[]; versions: string[] };
+const CATS = ["Gameplay", "Graphics", "Audio", "Utility", "Content", "Library"];
+export default function Filters({ games }: { games: G[] }) {
+  const r = useRouter(), sp = useSearchParams();
+  const [q, setQ] = useState(sp.get("q") ?? ""), [open, setOpen] = useState(false);
+  const game = sp.get("game") ?? "", g = games.find((x) => x.slug === game);
+  const set = (k: string, v: string) => { const n = new URLSearchParams(sp.toString()); if (v) n.set(k, v); else n.delete(k); if (k === "game") { n.delete("loader"); n.delete("version"); } n.delete("page"); r.push(`/mods?${n}`); };
+  const lab = "mb-1.5 block text-xs font-medium uppercase tracking-[.08em] text-muted";
+  const active = ["q", "game", "category", "loader", "version"].filter((k) => sp.get(k)).length;
+  return (<div className="panel"><button type="button" aria-expanded={open} aria-controls="filter-form" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between p-4 text-sm font-medium text-ink lg:hidden">Filters{active ? ` (${active})` : ""}<span aria-hidden>{open ? "-" : "+"}</span></button>
+    <form id="filter-form" role="search" onSubmit={(e) => { e.preventDefault(); set("q", q.trim()); }} className={`space-y-4 p-4 pt-0 lg:block lg:pt-4 ${open ? "block" : "hidden"}`}>
+      <div><label htmlFor="fq" className={lab}>Search</label><input id="fq" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, creator..." className="input" /></div>
+      <div><label htmlFor="fgame" className={lab}>Game</label><select id="fgame" className="input" value={game} onChange={(e) => set("game", e.target.value)}><option value="">All games</option>{games.map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></div>
+      <div><label htmlFor="fcat" className={lab}>Category</label><select id="fcat" className="input" value={sp.get("category") ?? ""} onChange={(e) => set("category", e.target.value)}><option value="">All categories</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select></div>
+      <div><label htmlFor="floader" className={lab}>Loader</label><select id="floader" className="input" value={sp.get("loader") ?? ""} onChange={(e) => set("loader", e.target.value)}><option value="">Any loader</option>{[...new Set((g ? [g] : games).flatMap((x) => x.loaders))].map((l) => <option key={l}>{l}</option>)}</select></div>
+      <div><label htmlFor="fver" className={lab}>Game version</label><select id="fver" className="input" value={sp.get("version") ?? ""} onChange={(e) => set("version", e.target.value)}><option value="">Any version</option>{[...new Set((g ? [g] : games).flatMap((x) => x.versions))].map((l) => <option key={l}>{l}</option>)}</select></div>
+      <div><label htmlFor="fsort" className={lab}>Sort by</label><select id="fsort" className="input" value={sp.get("sort") ?? ""} onChange={(e) => set("sort", e.target.value)}><option value="">Default</option>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+      <div className="flex gap-2"><button className="btn flex-1">Search</button>{active ? <button type="button" className="btn-ghost" onClick={() => { setQ(""); r.push("/mods"); }}>Clear</button> : null}</div></form></div>);
 }

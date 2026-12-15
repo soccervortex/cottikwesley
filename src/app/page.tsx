@@ -1,36 +1,28 @@
 import Link from "next/link";
-import ModCard from "@/components/ModCard";
 import GameCard from "@/components/GameCard";
-import Art from "@/components/Art";
-import { Arrow, Search } from "@/components/Icons";
-import { db } from "@/lib/store";
-import { CATEGORIES } from "@/lib/types";
-import { GAME_LIST } from "@/lib/data";
+import Thumb from "@/components/Thumb";
+import ModCard from "@/components/ModCard";
+import { Avatar } from "@/components/Bits";
+import { Arrow } from "@/components/Icons";
+import { creators, listGames, searchMods, siteStats } from "@/lib/queries";
 import { fmt } from "@/lib/ui";
 export const dynamic = "force-dynamic";
 export default function Home() {
-  const ok = db.mods.filter((m) => m.status === "approved");
-  const top = [...ok].sort((a, b) => b.downloads - a.downloads).slice(0, 8);
-  const fresh = [...ok].sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? "")).slice(0, 4);
-  const total = ok.reduce((a, m) => a + m.downloads, 0);
-  return (<div>
-    <section className="relative overflow-hidden border-b border-line">
-      <div aria-hidden className="absolute inset-0 opacity-50 [mask-image:linear-gradient(to_right,transparent,black_70%)]"><Art seed="hero" hue={235} /></div>
-      <div className="wrap relative py-16 sm:py-24"><p className="eyebrow">Mods for the games you play</p>
-        <h1 className="mt-3 max-w-2xl text-4xl leading-[1.05] sm:text-6xl">Make every game your own.</h1>
-        <p className="mt-4 max-w-lg text-lg text-muted">Browse {ok.length} scanned mods across {GAME_LIST.length} games. Download in one click, update in another.</p>
-        <form action="/mods" role="search" className="mt-8 flex max-w-xl gap-2"><label htmlFor="hero-q" className="sr-only">Search mods</label>
-          <div className="relative flex-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-dim"><Search /></span><input id="hero-q" name="q" placeholder="Search mods" className="input !h-11 !pl-9" /></div><button className="btn !h-11 !px-5">Search</button></form>
-        <dl className="mt-10 flex gap-8 text-sm"><div><dt className="text-muted">Mods</dt><dd className="text-xl font-semibold text-ink tnum">{ok.length}</dd></div><div><dt className="text-muted">Downloads</dt><dd className="text-xl font-semibold text-ink tnum">{fmt(total)}</dd></div><div><dt className="text-muted">Games</dt><dd className="text-xl font-semibold text-ink tnum">{GAME_LIST.length}</dd></div></dl></div></section>
-    <div className="wrap space-y-14 py-12 sm:space-y-16 sm:py-16">
-      <section aria-labelledby="g"><div className="mb-5 flex items-end justify-between"><h2 id="g" className="h2">Games</h2><Link href="/games" className="flex items-center gap-1 text-sm text-accent2 hover:underline">All games <Arrow c="h-4 w-4" /></Link></div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{GAME_LIST.slice(0, 3).map((g) => <GameCard key={g.slug} g={g} />)}</div></section>
-      <section aria-labelledby="c"><h2 id="c" className="h2 mb-5">Categories</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{CATEGORIES.map((c) => <Link key={c} href={`/mods?category=${c}`} className="card flex h-16 items-center justify-between px-4 text-sm font-medium text-ink">{c}<Arrow c="h-4 w-4 text-dim" /></Link>)}</div></section>
-      <section aria-labelledby="p"><div className="mb-5 flex items-end justify-between"><h2 id="p" className="h2">Popular right now</h2><Link href="/mods?sort=popular" className="flex items-center gap-1 text-sm text-accent2 hover:underline">View all <Arrow c="h-4 w-4" /></Link></div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{top.map((m) => <ModCard key={m.id} m={m} />)}</div></section>
-      <section aria-labelledby="n"><div className="mb-5 flex items-end justify-between"><h2 id="n" className="h2">Recently updated</h2><Link href="/mods?sort=new" className="flex items-center gap-1 text-sm text-accent2 hover:underline">View all <Arrow c="h-4 w-4" /></Link></div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{fresh.map((m) => <ModCard key={m.id} m={m} />)}</div></section>
-      <section className="panel flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-8"><div><h2 className="h2">Made a mod?</h2><p className="mt-1 text-muted">Upload it in three steps. We scan it, a moderator checks it, then it goes live.</p></div><Link href="/upload" className="btn">Upload a mod</Link></section>
-    </div></div>);
+  const s = siteStats(), games = listGames(), trending = searchMods({ sort: "trending", per: 8 }).rows, fresh = searchMods({ sort: "updated", per: 4 }).rows, top = creators(4);
+  return (<div className="wrap">
+    <section className="grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr]"><div><p className="eyebrow">Mods for the games you love</p>
+      <h1 className="mt-3 max-w-3xl text-4xl sm:text-6xl" style={{ letterSpacing: "-0.04em" }}>Find the mod. Install it. Keep playing.</h1>
+      <p className="mt-5 max-w-xl text-lg text-muted">Every file is scanned before it goes live, search understands your game version and loader, and creators keep at least 70% of what Plus earns.</p>
+      <div className="mt-8 flex flex-wrap gap-3"><Link href="/mods" className="btn">Browse mods <Arrow c="h-4 w-4" /></Link><Link href="/upload" className="btn-ghost">Publish a mod</Link></div>
+      <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-3 text-sm">{[["Mods", s.mods], ["Downloads", s.downloads], ["Creators", s.creators], ["Games", s.games]].map(([k, v]) => <div key={k as string}><dt className="text-muted">{k}</dt><dd className="text-2xl font-semibold text-ink tnum">{fmt(v as number)}</dd></div>)}</dl></div>
+      <div className="hidden grid-cols-2 gap-3 lg:grid" aria-hidden>{trending.slice(0, 4).map((m, i) => <Link key={m.id} tabIndex={-1} href={`/mods/${m.slug}`} className={`block aspect-[16/10] overflow-hidden rounded-xl border border-line ${i % 2 ? "translate-y-6" : ""}`}><Thumb m={m} /></Link>)}</div></section>
+    <section aria-labelledby="g" className="py-10"><div className="mb-5 flex items-end justify-between"><h2 id="g" className="h2">Games</h2><Link href="/games" className="text-sm text-accent2 hover:underline">All games</Link></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{games.slice(0, 3).map((g) => <GameCard key={g.slug} g={g} />)}</div></section>
+    <section aria-labelledby="t" className="py-10"><div className="mb-5 flex items-end justify-between"><h2 id="t" className="h2">Trending this month</h2><Link href="/mods?sort=trending" className="text-sm text-accent2 hover:underline">See more</Link></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{trending.map((m) => <ModCard key={m.id} m={m} />)}</div></section>
+    <section aria-labelledby="f" className="py-10"><div className="mb-5 flex items-end justify-between"><h2 id="f" className="h2">Recently updated</h2><Link href="/mods?sort=updated" className="text-sm text-accent2 hover:underline">See more</Link></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{fresh.map((m) => <ModCard key={m.id} m={m} />)}</div></section>
+    <section aria-labelledby="c" className="py-10"><div className="mb-5 flex items-end justify-between"><h2 id="c" className="h2">Top creators</h2><Link href="/creators" className="text-sm text-accent2 hover:underline">All creators</Link></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{top.map((c) => <Link key={c.id} href={`/creators/${c.username}`} className="card flex items-center gap-3 p-4"><Avatar name={c.username} hue={c.hue} /><div className="min-w-0"><p className="truncate font-medium text-ink">{c.username}</p><p className="text-xs text-muted tnum">{c.mods} mods · {fmt(c.downloads)} downloads</p></div></Link>)}</div></section>
+    <section className="py-10"><div className="panel flex flex-col items-start justify-between gap-5 p-8 sm:flex-row sm:items-center"><div><h2 className="h2">Make mods? Get paid fairly.</h2><p className="mt-1 max-w-xl text-muted">Plus revenue is split by downloads, with a published 70% to 75% creator share and clear monthly statements.</p></div><Link href="/premium" className="btn shrink-0">How payouts work</Link></div></section></div>);
 }

@@ -10,3 +10,9 @@ export const Clock = ({ c }: { c?: string }) => <P c={c} d="M12 7v5l3 2m6-2a9 9 
 export const Users = ({ c }: { c?: string }) => <P c={c} d="M16 20v-1.5a4 4 0 00-4-4H7a4 4 0 00-4 4V20m13-9a3 3 0 100-6M21 20v-1.5a4 4 0 00-3-3.9M9.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />;
 export const Arrow = ({ c }: { c?: string }) => <P c={c} d="M5 12h14m0 0l-5-5m5 5l-5 5" />;
 export const Logo = () => <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><rect x="2" y="12" width="9" height="9" rx="2" fill="#6d78e0" /><rect x="13" y="12" width="9" height="9" rx="2" fill="#8b95ff" opacity=".55" /><rect x="7.5" y="3" width="9" height="9" rx="2" fill="#f4f5f7" /></svg>;
+export const Heart = ({ c, fill }: { c?: string; fill?: boolean }) => <svg viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={c ?? "h-4 w-4"} aria-hidden="true"><path d="M12 20s-7-4.4-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.6-9 9-9 9z" /></svg>;
+export const Bell = ({ c }: { c?: string }) => <P c={c} d="M6 17V11a6 6 0 1112 0v6l1.5 2h-15zM10 21h4" />;
+export const Flag = ({ c }: { c?: string }) => <P c={c} d="M5 21V4m0 0h11l-2 4 2 4H5" />;
+export const Plus = ({ c }: { c?: string }) => <P c={c} d="M12 5v14M5 12h14" />;
+export const Shield = ({ c }: { c?: string }) => <P c={c} d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />;
+export const Box = ({ c }: { c?: string }) => <P c={c} d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />;
