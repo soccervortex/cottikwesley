@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { db } from "./db";
 
-export type User = { id: number; username: string; email: string; role: string; plan: string; bio: string; banned: number; hue: number; created_at: string };
+export type User = { id: number; username: string; email: string; role: string; plan: string; bio: string; banned: number; hue: number; created_at: string; email_verified: number };
 const COOKIE = "mp_session";
 const TTL = 30 * 24 * 3600;
 
@@ -28,12 +28,12 @@ export function createSession(userId: number) {
   return token;
 }
 export const sessionCookie = (token: string) => ({ name: COOKIE, value: token, httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1", path: "/", maxAge: TTL });
-export const clearCookie = () => ({ name: COOKIE, value: "", path: "/", maxAge: 0 });
+export const clearCookie = () => ({ name: COOKIE, value: "", httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1", path: "/", maxAge: 0 });
 export function destroySession(token?: string) { if (token) db().prepare("DELETE FROM sessions WHERE token_hash=?").run(sha(token)); }
 
 function byToken(token?: string): User | null {
   if (!token) return null;
-  const u = db().prepare(`SELECT u.id,u.username,u.email,u.role,u.plan,u.bio,u.banned,u.hue,u.created_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?`).get(sha(token), Math.floor(Date.now() / 1000)) as User | undefined;
+  const u = db().prepare(`SELECT u.id,u.username,u.email,u.role,u.plan,u.bio,u.banned,u.hue,u.created_at,u.email_verified FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?`).get(sha(token), Math.floor(Date.now() / 1000)) as User | undefined;
   if (!u || u.banned) return null;
   if (adminNames().includes(u.username.toLowerCase()) && u.role !== "admin") { db().prepare("UPDATE users SET role='admin' WHERE id=?").run(u.id); u.role = "admin"; }
   return u;
@@ -59,4 +59,21 @@ export function allow(key: string, max: number, windowMs: number) {
   if (hits.size > 5000) hits.clear();
   return true;
 }
-export const clientIp = (req: NextRequest) => (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
+/** Client IP. Behind one reverse proxy the last X-Forwarded-For entry is the one the proxy added; earlier entries can be forged. */
+export const clientIp = (req: NextRequest) => { const p = (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean); return p[p.length - 1] || req.headers.get("x-real-ip") || "local"; };
+
+const TOKEN_TTL = { verify: 48 * 3600, reset: 3600 } as const;
+/** One time token with an expiry (verify: 48 h, reset: 1 h). Only the hash is stored. Older tokens of the same kind are invalidated. */
+export function createToken(userId: number, kind: keyof typeof TOKEN_TTL) {
+  const token = crypto.randomBytes(32).toString("base64url"), now = Math.floor(Date.now() / 1000);
+  db().prepare("DELETE FROM auth_tokens WHERE expires_at<? OR (user_id=? AND kind=?)").run(now, userId, kind);
+  db().prepare("INSERT INTO auth_tokens(token_hash,user_id,kind,expires_at) VALUES(?,?,?,?)").run(sha(token), userId, kind, now + TOKEN_TTL[kind]);
+  return token;
+}
+/** Checks and consumes a token. Returns the user id or null. */
+export function consumeToken(token: string, kind: keyof typeof TOKEN_TTL): number | null {
+  const h = sha(token), r = db().prepare("SELECT user_id FROM auth_tokens WHERE token_hash=? AND kind=? AND expires_at>?").get(h, kind, Math.floor(Date.now() / 1000)) as { user_id: number } | undefined;
+  if (!r) return null;
+  return db().prepare("DELETE FROM auth_tokens WHERE token_hash=?").run(h).changes ? r.user_id : null;
+}
+export function destroyUserSessions(userId: number) { db().prepare("DELETE FROM sessions WHERE user_id=?").run(userId); }

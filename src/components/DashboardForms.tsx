@@ -45,3 +45,32 @@ export function ReportButtons({ id, type }: { id: number; type: string }) {
   const act = async (hide: boolean) => { await call("/api/v1/moderation", "PATCH", { report: id, resolve: true, hide }); r.refresh(); };
   return <div className="flex gap-2"><button className="btn-ghost" onClick={() => act(false)}>Dismiss</button><button className="btn" onClick={() => act(true)}>{type === "comment" ? "Hide comment" : "Remove mod"}</button></div>;
 }
+
+export function GalleryManager({ slug, images }: { slug: string; images: { id: number; url: string }[] }) {
+  const r = useRouter(); const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
+  async function add(file?: File) {
+    if (!file) return; setBusy(true); setMsg("");
+    try { const res = await fetch(`/api/v1/mods/${slug}/gallery`, { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file }); const d = await res.json().catch(() => ({})); if (!res.ok) setMsg(d.error || "Upload failed"); else r.refresh(); } catch { setMsg("Network error"); }
+    setBusy(false);
+  }
+  async function del(id: number) { await call(`/api/v1/mods/${slug}/gallery?id=${id}`, "DELETE"); r.refresh(); }
+  return (<div className="panel p-5"><p className="mb-3 text-sm text-muted">Screenshots (up to 8). Images are checked, resized and converted to WebP.</p>
+    {images.length ? <ul className="mb-4 flex flex-wrap gap-3">{images.map((g) => <li key={g.id} className="relative"><img src={g.url} alt="" className="h-20 w-36 rounded-md border border-line object-cover" /><button type="button" onClick={() => del(g.id)} className="absolute right-1 top-1 rounded bg-black/70 px-1.5 text-xs text-white" aria-label="Remove image">x</button></li>)}</ul> : null}
+    <label htmlFor="gal" className={lab}>Add an image</label><input id="gal" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={(e) => { add(e.target.files?.[0]); e.target.value = ""; }} className="text-sm text-muted file:mr-3 file:rounded-md file:border file:border-line2 file:bg-s2 file:px-3 file:py-1.5 file:text-ink" />
+    <p role="alert" className={msg ? "mt-2 text-sm text-red-300" : "sr-only"}>{msg}</p></div>);
+}
+
+export function DepsManager({ slug, deps }: { slug: string; deps: { slug: string; name: string; kind: string }[] }) {
+  const r = useRouter(); const [msg, setMsg] = useState("");
+  async function add(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    const dep = f.dep.trim().replace(/^.*\/mods\//, "").replace(/[/?#].*$/, "");
+    const res = await call(`/api/v1/mods/${slug}/dependencies`, "POST", { dep, kind: f.kind }); setMsg(res.ok ? "" : res.data.error || "Failed"); if (res.ok) { r.refresh(); (e.target as HTMLFormElement).reset(); }
+  }
+  async function del(d: string) { await call(`/api/v1/mods/${slug}/dependencies?dep=${encodeURIComponent(d)}`, "DELETE"); r.refresh(); }
+  return (<div className="panel p-5"><p className="mb-3 text-sm text-muted">Mods that players need (required) or that work well with this one (optional). Same game only.</p>
+    {deps.length ? <ul className="mb-4 divide-y divide-line text-sm">{deps.map((d) => <li key={d.slug} className="flex items-center justify-between py-2"><span>{d.name} <span className="chip !py-0">{d.kind}</span></span><button type="button" className="text-red-300 underline" onClick={() => del(d.slug)}>Remove</button></li>)}</ul> : null}
+    <form onSubmit={add} className="flex flex-wrap items-end gap-3"><div className="min-w-[14rem] flex-1"><label htmlFor="dep" className={lab}>Mod slug or page URL</label><input id="dep" name="dep" required className="input" placeholder="example-library" /></div>
+      <div><label htmlFor="kind" className={lab}>Type</label><select id="kind" name="kind" className="input"><option value="required">Required</option><option value="optional">Optional</option></select></div><button className="btn">Add</button></form>
+    <p role="alert" className={msg ? "mt-2 text-sm text-red-300" : "sr-only"}>{msg}</p></div>);
+}

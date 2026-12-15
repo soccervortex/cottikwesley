@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { db, UPLOAD_DIR } from "./db";
 import { slugify, uniqueSlug } from "./queries";
 import { CATEGORIES } from "./types";
+import { cleanFileName } from "./filecheck";
 
 export type VersionInput = { version: string; channel?: string; gameVersions: string[]; loaders: string[]; changelog?: string; uploadId: string };
 
@@ -57,7 +58,7 @@ export function saveUploadRecord(id: string, userId: number | null, fileName: st
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(p, buf);
   const sha = crypto.createHash("sha256").update(buf).digest("hex");
-  db().prepare("INSERT OR REPLACE INTO uploads(id,user_id,file_name,size,sha256,path,scan) VALUES(?,?,?,?,?,?,?)").run(id, userId, fileName.replace(/[^\w.\- ]/g, "_").slice(0, 120) || "file.bin", buf.length, sha, p, scan);
+  db().prepare("INSERT OR REPLACE INTO uploads(id,user_id,file_name,size,sha256,path,scan) VALUES(?,?,?,?,?,?,?)").run(id, userId, cleanFileName(fileName), buf.length, sha, p, scan);
   return sha;
 }
 

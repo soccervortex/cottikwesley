@@ -39,8 +39,10 @@ export default function UploadWizard({ games, existing, premiumEnabled }: { game
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Upload failed (${res.status})`);
         setPct(Math.round(((i + 1) / total) * 95));
       }
-      const done = await call(`/api/v1/upload?id=${id}&complete=1&draft=1&filename=${encodeURIComponent(file.name)}`);
-      if (!done.ok) throw new Error(done.status === 422 ? "Rejected by the malware scan: " + (done.data.scan?.result || "unsafe file") : done.data.error || "Could not finish the upload");
+      let sum = "";
+      try { if (crypto.subtle) sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))].map((b) => b.toString(16).padStart(2, "0")).join(""); } catch {}
+      const done = await call(`/api/v1/upload?id=${id}&complete=1&draft=1&filename=${encodeURIComponent(file.name)}${sum ? `&sha256=${sum}` : ""}`);
+      if (!done.ok) throw new Error(done.data.error || "Could not finish the upload");
       let slug = existing?.slug;
       if (!slug) {
         const m = await call("/api/v1/mods", "POST", { name: f.name, summary: f.summary, description: f.description, category: f.category, game: f.game, license: f.license, source_url: f.source_url, premium: f.premium });
@@ -48,7 +50,7 @@ export default function UploadWizard({ games, existing, premiumEnabled }: { game
         slug = m.data.slug as string;
       }
       const v = await call(`/api/v1/mods/${slug}/versions`, "POST", { version: f.version, channel: f.channel, gameVersions: gv, loaders: ld, changelog: f.changelog, uploadId: id });
-      if (!v.ok) throw new Error(v.data.error || "Could not add the version");
+      if (!v.ok) { if (!existing) await call(`/api/v1/mods/${slug}`, "DELETE"); throw new Error(v.data.error || "Could not add the version"); }
       if (icon) await fetch(`/api/v1/mods/${slug}/icon`, { method: "POST", headers: { "Content-Type": icon.type }, body: icon });
       setPct(100); r.push(`/dashboard/mods/${slug}?published=1`); r.refresh();
     } catch (e) { setMsg(e instanceof Error ? e.message : "Upload failed"); setBusy(false); }
@@ -62,7 +64,7 @@ export default function UploadWizard({ games, existing, premiumEnabled }: { game
         className={`cursor-pointer rounded-lg border-2 border-dashed p-10 text-center transition sm:p-14 ${over ? "border-accent bg-accent/10" : "border-line2 hover:border-accent/60"}`}>
         <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-s3 text-soft"><Upload c="h-5 w-5" /></span>
         <p className="mt-4 break-all font-medium text-ink">{file ? file.name : "Drag and drop your mod file here"}</p>
-        <p className="mt-1 text-sm text-muted">{file ? `${(file.size / 1e6).toFixed(2)} MB. Click to replace.` : "or click to browse. Up to 200 MB, scanned for malware."}</p>
+        <p className="mt-1 text-sm text-muted">{file ? `${(file.size / 1e6).toFixed(2)} MB. Click to replace.` : "or click to browse. Up to 200 MB, scanned for malware. Allowed: zip, jar, 7z, rar, dll, pak and other mod formats."}</p>
         <input ref={input} type="file" hidden onChange={(e) => pick(e.target.files?.[0] ?? null)} aria-label="Mod file" /></div>}
       {name === "Details" && <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><label htmlFor="mname" className={lab}>Mod name</label><input id="mname" value={f.name} maxLength={80} onChange={(e) => upd("name", e.target.value)} className="input" /></div>

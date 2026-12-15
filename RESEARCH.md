@@ -107,3 +107,14 @@ Bron en betrouwbaarheid: opgesteld uit eigen kennis van de publieke sites, docs.
 8. Plus-abonnement (geen ads) met user-centric verdeling aan creators.
 9. Moderatiepijplijn: automatische malware-scan, zichtbare status, appeal.
 10. Open API met tokens en scopes, plus SEO (SSR, sitemap, schema.org, OpenGraph).
+
+## Verificatie uitbetalingspercentages (laatste controle)
+Niet gecontroleerd: er is geen live bronnencontrole gedaan (zie regel 3). Alle cijfers hieronder moeten voor lancering opnieuw bij de bron gecheckt worden.
+
+| Bewering | Bron | Status |
+| --- | --- | --- |
+| Modrinth keert ongeveer 75 procent van advertentie-inkomsten uit | docs/blog Modrinth | NIET GECONTROLEERD |
+| Modrinth betaalt maandelijks na ca. 60 dagen vertraging, met minimumdrempel en fees | Modrinth help | NIET GECONTROLEERD |
+| CurseForge Rewards: puntensysteem, uitbetaling via PayPal, drempel ca. 10 dollar | CurseForge docs | NIET GECONTROLEERD |
+| Eigen model: 70 procent voor creators, 75 procent vanaf 100k downloads per maand (`src/lib/revenue.ts`, Premium-pagina) | eigen keuze, geen bron | Beleidskeuze, geen feit. Moet nog juridisch en financieel (Stripe-kosten, btw, belasting) doorgerekend worden |
+| Het voorstel van 80-90 procent in dit document | eigen suggestie | Komt niet overeen met het gekozen 70/75 procent; kies een definitief percentage voor publicatie |

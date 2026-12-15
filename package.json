@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "tsc --noEmit",
     "import": "tsx scripts/import/index.ts",
+    "check": "tsx scripts/check.ts",
     "import:load": "tsx scripts/import/load.ts"
   },
   "dependencies": {

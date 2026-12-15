@@ -6,8 +6,8 @@ const norm = (a: unknown[]): Param[] => a.map((v) => (v === undefined ? null : t
 
 export class Statement {
   constructor(private s: ReturnType<DatabaseSync["prepare"]>) {}
-  get(...a: unknown[]) { return this.s.get(...norm(a)) as any; }
-  all(...a: unknown[]) { return this.s.all(...norm(a)) as any[]; }
+  get(...a: unknown[]) { const r = this.s.get(...norm(a)); return r ? { ...r } : r; }
+  all(...a: unknown[]) { return this.s.all(...norm(a)).map((r) => ({ ...r })) as any[]; }
   run(...a: unknown[]) { const r = this.s.run(...norm(a)); return { changes: Number(r.changes), lastInsertRowid: r.lastInsertRowid }; }
 }
 

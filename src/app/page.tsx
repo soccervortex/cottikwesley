@@ -12,7 +12,7 @@ export default function Home() {
   return (<div className="wrap">
     <section className="grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr]"><div><p className="eyebrow">Mods for the games you love</p>
       <h1 className="mt-3 max-w-3xl text-4xl sm:text-6xl" style={{ letterSpacing: "-0.04em" }}>Find the mod. Install it. Keep playing.</h1>
-      <p className="mt-5 max-w-xl text-lg text-muted">Every file is scanned before it goes live, search understands your game version and loader, and creators keep at least 70% of what Plus earns.</p>
+      <p className="mt-5 max-w-xl text-lg text-muted">Uploaded files are checked before they go live, search understands your game version and loader, and creators keep at least 70% of what Plus earns.</p>
       <div className="mt-8 flex flex-wrap gap-3"><Link href="/mods" className="btn">Browse mods <Arrow c="h-4 w-4" /></Link><Link href="/upload" className="btn-ghost">Publish a mod</Link></div>
       <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-3 text-sm">{[["Mods", s.mods], ["Downloads", s.downloads], ["Creators", s.creators], ["Games", s.games]].map(([k, v]) => <div key={k as string}><dt className="text-muted">{k}</dt><dd className="text-2xl font-semibold text-ink tnum">{fmt(v as number)}</dd></div>)}</dl></div>
       <div className="hidden grid-cols-2 gap-3 lg:grid" aria-hidden>{trending.slice(0, 4).map((m, i) => <Link key={m.id} tabIndex={-1} href={`/mods/${m.slug}`} className={`relative block aspect-[16/10] overflow-hidden rounded-xl border border-line ${i % 2 ? "translate-y-6" : ""}`}><Thumb m={m} sizes="25vw" /></Link>)}</div></section>

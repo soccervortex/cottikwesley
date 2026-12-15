@@ -16,19 +16,52 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`, so no native build or Pyt
 `data/catalog.json` and `public/media` are committed, so a fresh deploy starts with 10 real games and about 250 real mods. The database loads the catalog on start and reloads it when the file changes (sample content from older versions is removed, accounts and site-side counters are kept).
 `npm run import [game ...]` rebuilds the catalog. Sources: Modrinth API (Minecraft), uMod JSON search (Rust), Steam Workshop (Garry's Mod, Terraria via tModLoader), the GitHub API with topic searches (Skyrim, Fallout 4, Stardew Valley, Cyberpunk 2077, The Sims 4, Baldur's Gate 3). It needs network, the `gh` CLI logged in, and sends a `modplatform-importer` User-Agent. Every mod keeps its origin link, author and license; the Download button counts on this site and redirects to the original file or page.
 
+## Deploying on StrataHost
+I could not find a StrataHost Dockerfile, volume list or panel docs in this repository or on this machine, so the following is **not verified against StrataHost** and must be checked in the StrataHost panel:
+1. Find out which folder survives a redeploy (a persistent volume or a path outside the app folder). Set `DATA_DIR` to it (for example `/data` or `/home/<user>/modplatform-data`). Everything user made lives there: `modplatform.db` (+ `-wal`/`-shm`), `uploads/`, `files/` (icons, gallery images).
+2. Run Node 22.13 or newer (`node:sqlite`). Tested on Node 22.24.
+3. Set the env vars below in the panel (never commit them). Start command: `npm run build && npm start` (or `next start -p $PORT`).
+4. After deploying open `/api/v1/health`: `{"ok":true,"dataDirConfigured":true,"writable":true}`. Then create an account, redeploy, and check the account is still there. If it is gone, `DATA_DIR` is not on persistent storage.
+5. `data/catalog.json` and `public/media` come from the repository. On every start the catalog is only merged into the database: it updates imported mods and deletes only sample rows (`is_seed=1`). Accounts, user uploads, comments, ratings and follows are never touched (checked by `npm run check`).
+6. Put the site behind HTTPS; the session cookie is `Secure` in production and HSTS is sent. Rate limits use the last `X-Forwarded-For` entry, so the app must sit behind exactly one trusted reverse proxy.
+
+### Environment variables
+| Variable | Needed | Purpose |
+| --- | --- | --- |
+| `DATA_DIR` | **yes** | Persistent folder for database and files |
+| `NEXT_PUBLIC_SITE_URL` | **yes** | `https://modplatform.stratahost.xyz`: links in emails, sitemap, OpenGraph |
+| `ADMIN_USERNAMES` | **yes** | Usernames that become admin (register them first) |
+| `API_TOKEN` | no | Legacy bearer token API; disabled in production when unset |
+| `RESEND_API_KEY` + `MAIL_FROM` | recommended | Sends confirmation and reset mail through Resend |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | alternative | Plain SMTP instead of Resend (only tested against a local fake server) |
+| `CONTACT_EMAIL` | recommended | Receives takedown requests by mail |
+| `CLAMAV_HOST`, `CLAMAV_REQUIRED` | optional | `host:3310` of a ClamAV daemon; `CLAMAV_REQUIRED=1` refuses uploads if it is down |
+| `STRIPE_SECRET_KEY` | optional | Switches on Stripe Connect onboarding and payouts |
+| `STRIPE_PRICE_PLUS`, `STRIPE_WEBHOOK_SECRET` | optional | Plus checkout and webhooks (also send `account.updated` for Connect) |
+| `MIN_PAYOUT_CENTS` | optional | Minimum payout, default 1000 |
+| `INSECURE_COOKIES=1` | no | Only for plain http |
+
+Without a mail provider the site still works: confirmation and reset links are printed in the server log (`[mail] ...`), and email confirmation is not enforced. With a provider, new users must confirm their email before uploading. `/admin` shows warnings for every missing setting (scanner, mail, Stripe, DATA_DIR).
+
+## Accounts and security
+Password reset and email confirmation use single use tokens (hashed in the database; reset valid 1 hour, confirmation 48 hours). A reset logs out all sessions. Rate limits (in memory, per process): login per IP and per account, registration, reset, confirmation, uploads, gallery, comments, reports, takedowns. All state changing `/api/*` requests with cookies must come from the same origin (middleware). Security headers: CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy.
+
+## Uploads
+Allowed types are an allowlist (zip, jar, 7z, rar, dll, asi, pak, esp, and other mod formats; see `src/lib/filecheck.ts`), at most 200 MB. The server checks magic bytes for zip/7z/rar, refuses zip entries with `..` or absolute paths, refuses Windows executables that are not `.dll`/`.asi`, verifies the SHA-256 the browser sends, stores the file as `uploads/<id>/final.bin` (the user file name is only metadata) and scans it. ClamAV runs when `CLAMAV_HOST` is set; otherwise only the EICAR test string is caught and the admin page shows a warning. Gallery images (up to 8 per mod) are decoded with sharp, resized to 1920 px, stripped and stored as WebP.
+
+## Sources, licenses, takedowns
+Every imported mod shows author, license and a link to the original page (`npm run check` fails if one is missing). `/dmca` is a takedown form that lands in `/admin` (and by mail to `CONTACT_EMAIL`). `/terms` and `/privacy` are drafts that need legal review and the operator's details before launch.
+
+## Checks
+`npm run lint` (tsc), `npm run build`, `npm run check` (sources, catalog reload keeps user data, file checks, tokens).
+
 ## Configuration (see `.env.example`)
-- `DATA_DIR`: where `modplatform.db`, uploads and icons are stored. Default `./.data`. On StrataHost point it at a persistent folder so redeploys keep the data.
-- `ADMIN_USERNAMES`: comma separated usernames that become admins (access to `/admin`). Register that account first.
-- `NEXT_PUBLIC_SITE_URL`: public URL for sitemap and OpenGraph.
-- `API_TOKEN`: static bearer token for legacy API clients (upload, moderation, mobile queue). In production it is disabled unless set.
-- `CLAMAV_HOST`: optional ClamAV host:port; otherwise only a built in EICAR check runs.
-- `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PLUS`, `STRIPE_WEBHOOK_SECRET`: enable Plus checkout and Plus-only mods. Without them everything stays free and the Premium page shows a waitlist.
-- `INSECURE_COOKIES=1`: only if you serve production over plain http (session cookies are `Secure` in production otherwise).
+- `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PLUS`, `STRIPE_WEBHOOK_SECRET`: Plus checkout and Plus-only mods. `STRIPE_SECRET_KEY` alone also enables Connect onboarding (settings page) and the admin payout API (`POST /api/v1/admin/payouts` with `{period, poolCents}` then `{run:true}`). **The Stripe code has not been run against Stripe**: try it in test mode first.
 
 ## API (`/api/v1`)
 Public: `GET /mods`, `GET /mods/:slug`, `GET /search` (params `q, game, category, loader, version, sort, page|offset, limit`), `GET /games`, `GET /download?slug=&version=`.
 Session or bearer token: `POST /mods`, `PATCH|DELETE /mods/:slug`, `POST /mods/:slug/versions`, `POST /mods/:slug/icon`, `POST /mods/:slug/interact` (follow, favorite, rate), `POST /mods/:slug/comments`, `POST /reports`, `POST /creators/:name/follow`, `POST /upload` (chunked: `?id&index&total`, then `?id&complete=1&draft=1&filename=`; without `draft` it creates a pending mod as before).
-Auth: `POST /auth/register|login|logout`, `GET /auth/me`. Staff: `GET|PATCH /moderation`. Legacy: `/mobile/queue`, `/mobile/sync`, `/subscribe`, `/webhooks/github|stripe`.
+Auth: `POST /auth/register|login|logout|forgot|reset|verify|resend`, `GET /auth/me`. Also `POST|DELETE /mods/:slug/gallery|dependencies`, `GET|POST /connect`, `POST /takedown`, `GET /health`. Staff: `GET|PATCH /moderation`. Legacy: `/mobile/queue`, `/mobile/sync`, `/subscribe`, `/webhooks/github|stripe`.
 
 ## Docs
 `RESEARCH.md` (competitor notes), `PLAN.md` (features and data model), `DESIGN.md` (visual system).

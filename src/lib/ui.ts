@@ -13,3 +13,5 @@ const FILE = /\.(jar|zip|rar|7z|cs|mod|package|ts4script|dll|pak|smod)(\?|$)|rel
 /** True when the stored link is the file itself, false when it only leads to the original page. */
 export const isDirect = (u: string | null | undefined) => !!u && FILE.test(u);
 export const ORIGINS: Record<string, string> = { modrinth: "Modrinth", github: "GitHub", umod: "uMod", steam: "Steam Workshop" };
+/** Readable license name. Imported mods sometimes only carry a pointer such as "See repository" or an SPDX LicenseRef. */
+export const licenseLabel = (l: string) => { const x = (l || "").replace(/^LicenseRef-/, "").replace(/-/g, " ").trim(); if (!x) return "Not stated by the author (see the original page)"; return /^see /i.test(x) ? `${x} (terms are set by the author)` : x; };

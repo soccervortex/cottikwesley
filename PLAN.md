@@ -22,5 +22,18 @@ users, sessions, games, mods, versions, download_stats, dl_seen, follows, favori
 ## Replaced test data
 `store.ts`, `data.ts`, `supabase.ts` and `supabase/schema.sql` are gone. Fake ratings, fake comments and fake file lists are gone; everything on a page comes from the database. Seed rows have `is_seed=1` and show a "Sample" badge.
 
-## Not in scope (next steps)
-Password reset by email, email notifications for followed mods, gallery images, dependencies between mods, two factor login, real Stripe Connect onboarding and payout runs, GitHub release import.
+## Launch hardening (done)
+13. Persistence via `DATA_DIR`, health endpoint, catalog merge never touches user data.
+14. Password reset and email confirmation (Resend or SMTP, log fallback), expiring single use tokens, rate limits.
+15. Upload checks: type allowlist, sizes, checksum, zip slip, safe names, optional ClamAV with admin warning.
+16. Gallery images (WebP), mod dependencies (required/optional), Stripe Connect onboarding and payout code behind `STRIPE_SECRET_KEY`.
+17. Source/license display checked, `/dmca` form, `/terms`, `/privacy`.
+18. Security headers, CSRF origin check, review fixes (owner file overwrite, source URL wipe on edit, orphan mod on failed upload).
+
+## Still open
+- Verify the persistent path and Node version on StrataHost (not possible from here).
+- Stripe Connect, payouts and SMTP STARTTLS are untested against the real services.
+- ClamAV only tested for the unreachable fallback, not against a live daemon.
+- Terms and privacy are drafts and need legal review; operator name and address missing.
+- Rate limits are per process memory (fine for one instance). Abandoned upload chunk folders are not cleaned up yet.
+- Email notifications for followed mods, two factor login, GitHub release import, mod version level dependencies, account deletion UI.

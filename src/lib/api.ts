@@ -17,10 +17,10 @@ export const unauthorized = () => fail("unauthorized", 401);
 /** The service account user that owns content created through the legacy token. */
 export function serviceUser(): User {
   const d = db();
-  let u = d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at FROM users WHERE username='api'").get() as User | undefined;
+  let u = d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at,email_verified FROM users WHERE username='api'").get() as User | undefined;
   if (!u) {
     d.prepare("INSERT INTO users(username,email,password_hash,role,bio) VALUES('api','api@localhost.invalid',?, 'mod','Service account for API uploads')").run("x$" + crypto.randomBytes(8).toString("hex"));
-    u = d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at FROM users WHERE username='api'").get() as User;
+    u = d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at,email_verified FROM users WHERE username='api'").get() as User;
   }
   return u;
 }

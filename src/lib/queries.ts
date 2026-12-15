@@ -121,3 +121,7 @@ export function uniqueSlug(name: string) {
   while (db().prepare("SELECT 1 FROM mods WHERE slug=?").get(s)) s = `${base}-${i++}`;
   return s;
 }
+
+export type DepRow = { slug: string; name: string; kind: "required" | "optional"; game: string };
+export const depsOf = (modId: number) => db().prepare(`SELECT m.slug,m.name,d.kind,g.name AS game FROM mod_deps d JOIN mods m ON m.id=d.dep_id JOIN games g ON g.slug=m.game_slug WHERE d.mod_id=? AND m.status='approved' ORDER BY d.kind DESC, m.name`).all(modId) as DepRow[];
+export const galleryOf = (modId: number) => (db().prepare("SELECT id,file FROM mod_images WHERE mod_id=? ORDER BY id").all(modId) as { id: number; file: string }[]).map((r) => ({ id: r.id, url: `/api/v1/gallery/${r.file}` }));

@@ -61,6 +61,14 @@ CREATE TABLE IF NOT EXISTS subscriptions(user_id INTEGER PRIMARY KEY REFERENCES 
 CREATE TABLE IF NOT EXISTS payouts(id INTEGER PRIMARY KEY, creator_id INTEGER NOT NULL REFERENCES users(id),
   period TEXT NOT NULL, cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS waitlist(email TEXT PRIMARY KEY COLLATE NOCASE, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS auth_tokens(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL DEFAULT (unixepoch()));
+CREATE TABLE IF NOT EXISTS mod_images(id INTEGER PRIMARY KEY, mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE,
+  file TEXT NOT NULL UNIQUE, width INTEGER NOT NULL, height INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS mod_deps(mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE,
+  dep_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'required', PRIMARY KEY(mod_id, dep_id));
+CREATE TABLE IF NOT EXISTS takedowns(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, kind TEXT NOT NULL,
+  url TEXT NOT NULL, details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS legacy_jobs(id TEXT PRIMARY KEY, slug TEXT NOT NULL, device TEXT NOT NULL, action TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending');
 `;
 
@@ -71,6 +79,9 @@ function migrate(d: Database) {
   for (const [c, def] of [["icon_url", "TEXT"], ["gallery", "TEXT NOT NULL DEFAULT '[]'"], ["tags", "TEXT NOT NULL DEFAULT '[]'"], ["origin", "TEXT"], ["origin_id", "TEXT"], ["origin_url", "TEXT NOT NULL DEFAULT ''"], ["origin_author", "TEXT NOT NULL DEFAULT ''"], ["origin_author_url", "TEXT NOT NULL DEFAULT ''"], ["origin_downloads", "INTEGER NOT NULL DEFAULT 0"], ["origin_followers", "INTEGER NOT NULL DEFAULT 0"]]) add("mods", c, def);
   for (const [c, def] of [["external_url", "TEXT"], ["source_downloads", "INTEGER NOT NULL DEFAULT 0"]]) add("versions", c, def);
   for (const [c, def] of [["avatar_url", "TEXT"], ["external_url", "TEXT NOT NULL DEFAULT ''"], ["external_key", "TEXT"], ["imported", "INTEGER NOT NULL DEFAULT 0"]]) add("users", c, def);
+  for (const [c, def] of [["email_verified", "INTEGER NOT NULL DEFAULT 0"], ["stripe_account", "TEXT"], ["connect_ready", "INTEGER NOT NULL DEFAULT 0"]]) add("users", c, def);
+  add("payouts", "transfer_id", "TEXT");
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS payouts_period ON payouts(creator_id, period);");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS mods_origin ON mods(origin, origin_id) WHERE origin IS NOT NULL; CREATE UNIQUE INDEX IF NOT EXISTS users_ext ON users(external_key) WHERE external_key IS NOT NULL;");
 }
 
@@ -78,6 +89,8 @@ type G = { __db?: Database };
 const g = globalThis as unknown as G;
 
 function open(): Database {
+  if (process.env.NODE_ENV === "production" && !process.env.DATA_DIR) console.warn(`[modplatform] WARNING: DATA_DIR is not set. Using ${DATA_DIR}. Unless that folder is a persistent volume, accounts and uploads are lost on redeploy.`);
+  else console.log(`[modplatform] data dir: ${DATA_DIR}`);
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.mkdirSync(FILES_DIR, { recursive: true });
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });

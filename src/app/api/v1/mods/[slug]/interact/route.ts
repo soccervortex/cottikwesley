@@ -1,10 +1,12 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { actor, body, fail, json } from "@/lib/api";
+import { allow } from "@/lib/auth";
 import { modBySlug } from "@/lib/queries";
 /** POST {action: follow|favorite|rate, on?: boolean, stars?: 0-5} */
 export async function POST(req: NextRequest, { params }: { params: { slug: string } }) {
   const u = actor(req); if (!u) return fail("Log in to do that", 401);
+  if (!allow("i:" + u.id, 90, 60_000)) return fail("Slow down a little", 429);
   const m = modBySlug(params.slug); if (!m || m.status !== "approved") return fail("not found", 404);
   const b = await body(req), d = db();
   if (b.action === "follow" || b.action === "favorite") {
