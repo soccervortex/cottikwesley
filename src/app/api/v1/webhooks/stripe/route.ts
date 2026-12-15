@@ -9,10 +9,17 @@ export async function POST(req: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) return json({ error: "webhook not configured" }, 503);
   const h = req.headers.get("stripe-signature") || "";
-  const t = /t=(\d+)/.exec(h)?.[1], v1 = /v1=([0-9a-f]+)/.exec(h)?.[1];
-  const exp = crypto.createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex");
-  if (!t || !v1 || v1.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(exp)) || Math.abs(Date.now() / 1000 - Number(t)) > 600) return json({ error: "bad signature" }, 401);
-  const ev = JSON.parse(raw || "{}"), o = ev.data?.object ?? {};
+  const parts = h.split(",").map((x) => x.trim().split("="));
+  const t = parts.find((x) => x[0] === "t")?.[1];
+  const sigs = parts.filter((x) => x[0] === "v1" && x[1]).map((x) => x[1]);
+  if (!t || !sigs.length || !Number.isFinite(Number(t)) || Math.abs(Date.now() / 1000 - Number(t)) > 600) return json({ error: "bad signature" }, 401);
+  const exp = Buffer.from(crypto.createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex"));
+  const ok = sigs.reduce((m, v) => { const b = Buffer.from(v); return (b.length === exp.length && crypto.timingSafeEqual(b, exp)) || m; }, false);
+  if (!ok) return json({ error: "bad signature" }, 401);
+  let ev: any;
+  try { ev = JSON.parse(raw || "{}"); } catch { return json({ error: "invalid json" }, 400); }
+  if (!ev || typeof ev !== "object") return json({ error: "invalid event" }, 400);
+  const o = ev.data?.object ?? {};
   const email = o.customer_email || o.customer_details?.email;
   const d = db();
   if (ev.type === "checkout.session.completed" && email) {
