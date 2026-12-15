@@ -1,18 +1,23 @@
 @tailwind base;@tailwind components;@tailwind utilities;
 @layer base{
-  html{background:#090a0f}
-  body{@apply bg-bg text-slate-200 antialiased font-sans;background-image:radial-gradient(900px 500px at 15% -10%,rgba(124,92,255,.18),transparent 60%),radial-gradient(700px 400px at 90% 0%,rgba(34,211,238,.10),transparent 60%);background-attachment:fixed}
-  h1,h2,h3{letter-spacing:-.02em}
-  :focus-visible{outline:2px solid #a78bfa;outline-offset:2px;border-radius:8px}
-  ::selection{background:#7c5cff;color:#fff}
+  html{background:#08090b;scroll-behavior:smooth}
+  body{@apply bg-bg text-soft antialiased font-sans}
+  h1,h2,h3{@apply text-ink font-semibold;letter-spacing:-.025em}
+  :focus-visible{outline:2px solid #8b95ff;outline-offset:2px;border-radius:6px}
+  ::selection{background:#6d78e0;color:#fff}
+  summary{list-style:none}summary::-webkit-details-marker{display:none}
 }
 @layer components{
-  .card{@apply rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md shadow-soft transition duration-300 hover:-translate-y-1 hover:border-accent/50 hover:bg-white/[0.06] hover:shadow-glow}
-  .btn{@apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#9078ff] to-accent px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/20 transition duration-200 hover:brightness-110 hover:shadow-glow active:scale-[.98]}
-  .btn-ghost{@apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-slate-100 transition duration-200 hover:border-accent/60 hover:bg-white/[0.08] hover:text-white}
-  .input{@apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 transition focus:border-accent/70 focus:shadow-glow outline-none}
-  .chip{@apply inline-flex items-center rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-sm text-slate-300 transition hover:border-accent/60 hover:bg-white/[0.08] hover:text-white}
-  .chip-on{@apply border-accent bg-accent/90 text-white shadow-glow hover:bg-accent hover:text-white font-semibold}
-  .skel{@apply animate-pulse rounded-2xl bg-white/5}
+  .wrap{@apply mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8}
+  .card{@apply rounded-lg border border-line bg-s1 transition duration-200 hover:-translate-y-0.5 hover:border-line2}
+  .panel{@apply rounded-lg border border-line bg-s1}
+  .btn{@apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white transition duration-150 hover:bg-accent2 active:scale-[.98] disabled:opacity-50 sm:h-9}
+  .btn-dl{@apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-dl px-4 text-sm font-semibold text-[#04140a] transition duration-150 hover:bg-dl2 active:scale-[.98] sm:h-9}
+  .btn-ghost{@apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line2 bg-transparent px-4 text-sm font-medium text-ink transition duration-150 hover:bg-s2 active:scale-[.98] sm:h-9}
+  .input{@apply h-10 w-full rounded-md border border-line bg-s1 px-3 text-sm text-ink outline-none transition placeholder:text-dim focus:border-accent sm:h-9}
+  .chip{@apply inline-flex items-center rounded-full border border-line bg-s1 px-3 py-1 text-xs text-soft transition hover:border-line2 hover:text-ink}
+  .eyebrow{@apply text-xs font-medium uppercase tracking-[.08em] text-muted}
+  .h2{@apply text-xl font-semibold sm:text-2xl}
+  .tnum{font-variant-numeric:tabular-nums}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

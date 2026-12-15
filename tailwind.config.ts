@@ -2,9 +2,9 @@ import type { Config } from "tailwindcss";
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   theme: { extend: {
-    colors: { bg: "#090a0f", panel: "#10121a", panel2: "#161924", line: "#232736", accent: "#7c5cff", ink: "#ffffff", muted: "#8b93a7" },
-    fontFamily: { sans: ["var(--font-sans)", "system-ui", "sans-serif"], display: ["var(--font-display)", "system-ui", "sans-serif"] },
-    boxShadow: { soft: "0 10px 30px -12px rgba(0,0,0,.7)", glow: "0 8px 40px -6px rgba(124,92,255,.65)" },
+    colors: { bg: "#08090b", s1: "#0f1114", s2: "#14171b", s3: "#1a1e24", line: "#23272e", line2: "#323843", ink: "#f4f5f7", soft: "#c5cad3", muted: "#8b92a0", dim: "#5f6673", accent: "#6d78e0", accent2: "#8b95ff", dl: "#2fb457", dl2: "#3cc965" },
+    fontFamily: { sans: ["var(--font-sans)", "system-ui", "sans-serif"] },
+    borderRadius: { md: "6px", lg: "10px", xl: "16px" },
   } },
   plugins: [],
 } satisfies Config;

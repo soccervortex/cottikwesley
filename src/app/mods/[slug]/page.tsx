@@ -1,26 +1,30 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/store";
-import { fmt, gradient, rating } from "@/lib/ui";
+import { extras, creatorBy, gameBy } from "@/lib/data";
+import { fmt, mb, hueOf } from "@/lib/ui";
+import Art from "@/components/Art";
+import ModTabs from "@/components/ModTabs";
+import ModCard from "@/components/ModCard";
+import { Download, Star, Users, Clock } from "@/components/Icons";
 export const dynamic = "force-dynamic";
 export default function ModPage({ params }: { params: { slug: string } }) {
   const m = db.mods.find((x) => x.slug === params.slug);
   if (!m) notFound();
-  const v = m.version.split(".").map(Number);
-  const versions = [m.version, ...(v[2] > 0 ? [`${v[0]}.${v[1]}.${v[2] - 1}`] : []), "0.9.0"];
-  return (<div className="space-y-6"><nav aria-label="Breadcrumb" className="text-sm text-muted"><Link href="/mods" className="hover:text-white">Mods</Link> / <span className="text-slate-300">{m.name}</span></nav>
-    <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-      <div className="space-y-8 min-w-0">
-        <div className="relative flex aspect-[2/1] items-end overflow-hidden rounded-3xl border border-line p-6 shadow-soft" style={{ background: gradient(m) }}>
-          <span aria-hidden className="absolute right-6 top-2 font-display text-[10rem] font-extrabold leading-none text-white/10">{m.name[0]}</span>
-          <div className="relative"><span className="rounded-full bg-black/50 px-3 py-1 text-xs font-semibold text-white backdrop-blur">{m.category}</span><h1 className="mt-3 font-display text-3xl font-extrabold text-white sm:text-5xl">{m.name}</h1></div></div>
-        <section><h2 className="mb-2 font-display text-xl font-bold text-white">About this mod</h2><p className="leading-relaxed text-slate-300">{m.description}</p></section>
-        <section><h2 className="mb-3 font-display text-xl font-bold text-white">Versions</h2><ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">
-          {versions.map((x, i) => <li key={x} className="flex items-center justify-between px-4 py-3 text-sm"><span className="text-white">v{x} {i === 0 && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-ink">Latest</span>}</span>
-            <a className="text-accent hover:underline" href={`/api/v1/download?slug=${m.slug}`}>Download</a></li>)}</ul></section></div>
-      <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start"><div className="card space-y-4 p-5 hover:translate-y-0">
-        <a className="btn w-full !py-3.5 !text-base" href={`/api/v1/download?slug=${m.slug}`}>Download v{m.version}</a>
-        <dl className="grid grid-cols-3 gap-2 text-center"><div><dt className="text-xs text-muted">Downloads</dt><dd className="font-display text-lg font-bold text-white">{fmt(m.downloads)}</dd></div><div><dt className="text-xs text-muted">Rating</dt><dd className="font-display text-lg font-bold text-accent">★ {rating(m).toFixed(1)}</dd></div><div><dt className="text-xs text-muted">Size</dt><dd className="font-display text-lg font-bold text-white">{(m.sizeBytes / 1e6).toFixed(1)} MB</dd></div></dl></div>
-        <div className="card flex items-center gap-3 p-5 hover:translate-y-0"><span className="grid h-12 w-12 place-items-center rounded-full bg-accent font-display text-xl font-extrabold text-ink">{m.author[0].toUpperCase()}</span>
-          <div><p className="text-xs text-muted">Created by</p><p className="font-semibold text-white">{m.author}</p><p className="text-xs text-muted">Game: {m.game}</p></div></div></aside></div></div>);
+  const x = extras(m), hue = hueOf(m), g = gameBy(m.game), c = creatorBy(m.author);
+  const more = db.mods.filter((o) => o.status === "approved" && o.game === m.game && o.slug !== m.slug).slice(0, 4);
+  const stat = (I: React.ReactNode, v: string, l: string) => <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-md bg-s2 text-muted">{I}</span><div><p className="whitespace-nowrap font-semibold text-ink tnum">{v}</p><p className="text-xs text-muted">{l}</p></div></div>;
+  return (<div className="wrap py-6"><nav aria-label="Breadcrumb" className="mb-5 text-sm text-muted"><Link href="/games" className="hover:text-ink">Games</Link> / <Link href={`/games/${g?.slug ?? ""}`} className="hover:text-ink">{m.game}</Link> / <span className="text-soft">{m.name}</span></nav>
+    <header className="flex flex-col gap-5 sm:flex-row sm:items-center"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line2"><Art seed={m.slug + "icon"} hue={hue} /></div>
+      <div className="min-w-0 flex-1"><h1 className="text-3xl sm:text-4xl">{m.name}</h1><p className="mt-1.5 max-w-2xl text-muted">{m.summary}</p>
+        <div className="mt-3 flex flex-wrap gap-2"><span className="chip">{m.category}</span><span className="chip">{x.loader}</span>{x.gameVersions.map((v) => <span key={v} className="chip">{v}</span>)}</div></div>
+      <a href={`/api/v1/download?slug=${m.slug}`} className="btn-dl !h-11 !px-6 !text-base sm:self-start"><Download />Download</a></header>
+    <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
+      <div className="min-w-0"><ModTabs slug={m.slug} description={m.description} hue={hue} gallery={x.gallery} files={x.files} changelog={x.changelog} comments={x.comments} /></div>
+      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+        <div className="panel space-y-4 p-5"><h2 className="eyebrow !text-xs">Stats</h2><div className="grid grid-cols-2 gap-x-3 gap-y-4">{stat(<Download />, fmt(m.downloads), "Downloads")}{stat(<Users />, fmt(x.followers), "Followers")}{stat(<Star />, x.rating.toFixed(1), `${x.reviews} reviews`)}{stat(<Clock />, (m.updated ?? "").slice(2), "Updated")}</div></div>
+        <div className="panel p-5"><h2 className="eyebrow !text-xs">Creator</h2><Link href={`/creators/${m.author}`} className="mt-3 flex items-center gap-3 group"><span className="grid h-11 w-11 place-items-center rounded-full font-semibold text-ink" style={{ background: `hsl(${c?.hue ?? 250} 40% 28%)` }}>{m.author[0].toUpperCase()}</span><div><p className="font-medium text-ink group-hover:underline">{m.author}</p><p className="text-xs text-muted">Member since {c?.joined ?? "2024"}</p></div></Link>
+          <Link href={`/creators/${m.author}`} className="btn-ghost mt-4 w-full">View profile</Link></div>
+        <div className="panel p-5 text-sm"><h2 className="eyebrow !text-xs">Details</h2><dl className="mt-3 space-y-2">{[["Latest version", "v" + m.version], ["Size", mb(m.sizeBytes)], ["License", x.license], ["Game", m.game]].map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-muted">{k}</dt><dd className="text-ink">{v}</dd></div>)}</dl></div></aside></div>
+    {more.length > 0 && <section className="mt-16" aria-labelledby="mm"><h2 id="mm" className="h2 mb-5">More for {m.game}</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{more.map((o) => <ModCard key={o.id} m={o} />)}</div></section>}</div>);
 }

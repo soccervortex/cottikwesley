@@ -1,0 +1,12 @@
+const P = ({ d, c = "h-4 w-4" }: { d: string; c?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={c} aria-hidden="true"><path d={d} /></svg>;
+export const Download = ({ c }: { c?: string }) => <P c={c} d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />;
+export const Star = ({ c }: { c?: string }) => <P c={c} d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />;
+export const Search = ({ c }: { c?: string }) => <P c={c} d="M11 18a7 7 0 100-14 7 7 0 000 14zm9 3l-4.5-4.5" />;
+export const Menu = ({ c }: { c?: string }) => <P c={c} d="M4 7h16M4 12h16M4 17h16" />;
+export const Check = ({ c }: { c?: string }) => <P c={c} d="M5 12.5l4.5 4.5L19 7.5" />;
+export const Upload = ({ c }: { c?: string }) => <P c={c} d="M12 16V5m0 0L8 9m4-4l4 4M5 20h14" />;
+export const Filter = ({ c }: { c?: string }) => <P c={c} d="M4 5h16l-6 7v6l-4 2v-8z" />;
+export const Clock = ({ c }: { c?: string }) => <P c={c} d="M12 7v5l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" />;
+export const Users = ({ c }: { c?: string }) => <P c={c} d="M16 20v-1.5a4 4 0 00-4-4H7a4 4 0 00-4 4V20m13-9a3 3 0 100-6M21 20v-1.5a4 4 0 00-3-3.9M9.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />;
+export const Arrow = ({ c }: { c?: string }) => <P c={c} d="M5 12h14m0 0l-5-5m5 5l-5 5" />;
+export const Logo = () => <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><rect x="2" y="12" width="9" height="9" rx="2" fill="#6d78e0" /><rect x="13" y="12" width="9" height="9" rx="2" fill="#8b95ff" opacity=".55" /><rect x="7.5" y="3" width="9" height="9" rx="2" fill="#f4f5f7" /></svg>;
