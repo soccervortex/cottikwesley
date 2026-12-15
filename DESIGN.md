@@ -8,7 +8,7 @@ Base: the Linear DESIGN.md from awesome-design-md (near-black canvas, hairline b
 - ink #f4f5f7, ink-muted #c5cad3, ink-subtle #8b92a0, ink-tertiary #5f6673
 - primary (lavender) #6d78e0, hover #8b95ff, used for focus, active filters, tabs, links
 - download (green) #2fb457, hover #3cc965, used ONLY for the Download action
-- Each game has a hue; banners and thumbnails are generated SVG art from that hue. Never decorate with gradients elsewhere.
+- Each game has a hue and a themed generated scene (hills, space, castle, road, harbor) used for banners and thumbnails. Uploaded mod icons replace the scene. Never decorate with gradients elsewhere.
 
 ## Typography
 Inter for everything, weights 400/500/600, display sizes use letter-spacing -0.02em to -0.04em. Eyebrows 12px uppercase tracking .08em. Numbers use tabular-nums.
