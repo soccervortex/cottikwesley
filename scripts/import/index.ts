@@ -20,6 +20,15 @@ const SRC: Record<string, () => Promise<CMod[]>> = {
   "baldurs-gate-3": async () => importGithub(GAMES[7], ["topic:bg3-mod", "topic:baldursgate3", "topic:baldurs-gate-3", "topic:bg3", "baldur's gate 3 mod in:name,description"], 22, 8),
   rust: () => importUmod(24),
   terraria: async () => [...(await importSteam("terraria", 1281930, "tModLoader", 22, "1.4.4"))],
+  rimworld: () => importSteam("rimworld", 294100, "Workshop", 22, "1.5"),
+  "project-zomboid": () => importSteam("project-zomboid", 108600, "Workshop", 22, "Build 41"),
+  "dont-starve-together": () => importSteam("dont-starve-together", 322330, "Workshop", 22, "Latest"),
+  "left-4-dead-2": () => importSteam("left-4-dead-2", 550, "Workshop", 22, "Latest"),
+  starbound: () => importSteam("starbound", 211820, "Workshop", 22, "Latest"),
+  valheim: async () => importGithub(GAMES[15], ["topic:valheim-mod", "topic:valheim", "topic:valheim-mods", "valheim mod in:name,description"], 20, 5),
+  "elden-ring": async () => importGithub(GAMES[16], ["topic:elden-ring", "topic:eldenring", "topic:elden-ring-mod", "elden ring mod in:name,description"], 20, 15),
+  satisfactory: async () => importGithub(GAMES[17], ["topic:satisfactory-mod", "topic:satisfactory", "topic:satisfactory-modding", "satisfactory mod in:name,description"], 20, 5),
+  subnautica: async () => importGithub(GAMES[18], ["topic:subnautica-mod", "topic:subnautica", "topic:subnautica-modding", "subnautica mod in:name,description"], 20, 5),
 };
 
 (async () => {
