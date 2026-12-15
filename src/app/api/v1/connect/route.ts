@@ -19,6 +19,6 @@ export async function POST(req: NextRequest) {
   if (!allow("connect:" + u.id, 10, 3600_000)) return fail("Too many requests", 429);
   try {
     const acct = db().prepare("SELECT stripe_account FROM users WHERE id=?").get(u.id) as { stripe_account: string | null };
-    return json({ url: await onboardingLink({ id: u.id, email: u.email, stripe_account: acct.stripe_account }) });
+    return json({ url: await onboardingLink({ id: u.id, email: u.email, username: u.username, stripe_account: acct.stripe_account }) });
   } catch (e) { return fail(e instanceof Error ? e.message : "Stripe error", 502); }
 }

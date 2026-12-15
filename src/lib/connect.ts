@@ -4,7 +4,8 @@ import { splitRevenue } from "./revenue";
 
 /** Stripe Connect (Express accounts) for creator payouts. Everything is off until STRIPE_SECRET_KEY exists.
  *  Not tested against the live Stripe API (no key available during development): try it in test mode first. */
-export const connectEnabled = () => !!process.env.STRIPE_SECRET_KEY;
+/** Payments stay off until all three keys exist, so nothing can be charged or paid out by accident. */
+export const connectEnabled = () => !!process.env.STRIPE_SECRET_KEY && !!process.env.STRIPE_PRICE_PLUS && !!process.env.STRIPE_WEBHOOK_SECRET;
 export const MIN_PAYOUT_CENTS = Number(process.env.MIN_PAYOUT_CENTS || 1000);
 
 async function stripe(method: "GET" | "POST", path: string, form?: Record<string, string>, idem?: string) {
@@ -14,12 +15,12 @@ async function stripe(method: "GET" | "POST", path: string, form?: Record<string
   return j;
 }
 
-type U = { id: number; email: string; stripe_account: string | null };
+type U = { id: number; email: string; username: string; stripe_account: string | null };
 /** Creates the connected account when needed and returns a one time onboarding URL. */
 export async function onboardingLink(u: U): Promise<string> {
   let acct = u.stripe_account;
   if (!acct) {
-    const a = await stripe("POST", "/accounts", { type: "express", email: u.email, "capabilities[transfers][requested]": "true", "metadata[user_id]": String(u.id) }, `acct-user-${u.id}`);
+    const a = await stripe("POST", "/accounts", { type: "express", business_type: "individual", email: u.email, "business_profile[url]": `${siteUrl()}/creators/${encodeURIComponent(u.username)}`, "settings[payouts][schedule][interval]": "monthly", "settings[payouts][schedule][monthly_anchor]": "1", "capabilities[transfers][requested]": "true", "metadata[user_id]": String(u.id) }, `acct-user-${u.id}`);
     acct = a.id as string;
     db().prepare("UPDATE users SET stripe_account=? WHERE id=?").run(acct, u.id);
   }

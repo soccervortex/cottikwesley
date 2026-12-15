@@ -82,3 +82,7 @@ npm run import:load                            # load into the database (also au
 Duplicates (same `origin` + `originId`) update in place, identical records count as unchanged. Nothing is ever removed.
 
 **Fetching real data (fast path)**: `npm run fetch` runs all sources in parallel (Steam Workshop games from the store list "has Steam Workshop", Modrinth via bulk endpoints, GitHub topics per game, Factorio mod portal API, uMod) with per-host rate limits, retries with backoff and an on-disk response cache in `data/cache` (not committed). Options: `--only steam,modrinth,github,factorio,umod`, `--steam-apps N`, `--modrinth N`, `--github N`, `--fresh` (ignore the cache and rewrite the output files). A rerun resumes: cached responses and records already written are skipped. Thunderstore data (`data/batch/generated/thunderstore.jsonl`) is imported as origin `thunderstore` with link, author and license note per mod. The importer downloads images 32 at a time. `--fresh` on `batch:import` re-processes only the files you pass, other progress is kept. Not used: Nexus Mods (API needs a personal key and its terms forbid scraping), CurseForge (key required).
+
+## Payouts and claims
+- Stripe Connect Express payouts: see `docs/PAYOUTS.md`. All payment code stays off until `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PLUS` and `STRIPE_WEBHOOK_SECRET` are all set.
+- Claiming imported mods: see `docs/CLAIMS.md`.

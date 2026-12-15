@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ModIcon } from "@/components/Thumb";
 import Gallery from "@/components/Gallery";
 import { Avatar, Prose } from "@/components/Bits";
+import { ClaimButton } from "@/components/ClaimButton";
 import { CommentForm, DeleteComment, FollowButtons, RateStars, ReportButton } from "@/components/ModActions";
 import { Download } from "@/components/Icons";
 import { getUser, isStaff } from "@/lib/auth";
@@ -47,5 +48,5 @@ export default function ModPage({ params, searchParams }: { params: { slug: stri
         <div className="panel flex items-center gap-3 p-5"><Avatar name={m.author} hue={m.hue} src={m.avatar_url} /><div><p className="text-xs text-muted">Creator</p><Link className="font-medium text-ink hover:underline" href={`/creators/${m.author}`}>{m.origin_author || m.author}</Link></div></div>
         {deps.length ? <div className="panel p-5 text-sm"><h2 className="mb-3 text-base">Dependencies</h2><ul className="space-y-2">{deps.map((d) => <li key={d.slug} className="flex items-center justify-between gap-3"><Link className="text-accent2 hover:underline" href={`/mods/${d.slug}`}>{d.name}</Link><span className={`chip !py-0 ${d.kind === "required" ? "!text-amber-300" : ""}`}>{d.kind}</span></li>)}</ul></div> : null}
         {m.origin ? <div className="panel p-5 text-sm"><h2 className="mb-2 text-base">Original source</h2><p className="text-muted">Imported from {ORIGINS[m.origin] || m.origin} with credit to {m.origin_author_url ? <a className="text-accent2 underline" href={m.origin_author_url} target="_blank" rel="noopener noreferrer nofollow">{m.origin_author}</a> : m.origin_author}. All rights stay with the author. License: {licenseLabel(m.license)}.</p><a className="btn-ghost mt-3" href={m.origin_url} target="_blank" rel="noopener noreferrer nofollow">View on {ORIGINS[m.origin] || m.origin}</a></div> : null}
-        <div className="px-1 text-xs text-dim"><Link className="underline hover:text-ink" href="/dmca">Copyright or takedown request</Link></div><div className="px-1"><ReportButton type="mod" id={m.id} loggedIn={!!u} /></div></aside></div></div>);
+        <div className="px-1 text-xs text-dim"><Link className="underline hover:text-ink" href="/dmca">Copyright or takedown request</Link></div>{m.origin && !(m as any).claimed ? <div className="px-1"><ClaimButton slug={m.slug} loggedIn={!!u} /></div> : null}<div className="px-1"><ReportButton type="mod" id={m.id} loggedIn={!!u} /></div></aside></div></div>);
 }

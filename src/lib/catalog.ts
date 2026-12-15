@@ -46,7 +46,7 @@ export function loadCatalog(d: Database, force = false): { games: number; mods: 
     };
     const insM = d.prepare(`INSERT INTO mods(slug,name,summary,description,category,game_slug,author_id,license,source_url,issues_url,icon_url,gallery,tags,origin,origin_id,origin_url,origin_author,origin_author_url,origin_downloads,origin_followers,status,is_seed,created_at,updated_at)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'approved',0,?,?)`);
-    const updM = d.prepare(`UPDATE mods SET name=?,summary=?,description=?,category=?,game_slug=?,author_id=?,license=?,source_url=?,issues_url=?,icon_url=?,gallery=?,tags=?,origin_url=?,origin_author=?,origin_author_url=?,origin_downloads=?,origin_followers=?,updated_at=? WHERE id=?`);
+    const updM = d.prepare(`UPDATE mods SET name=?,summary=?,description=?,category=?,game_slug=?,author_id=CASE WHEN claimed=1 THEN author_id ELSE ? END,license=?,source_url=?,issues_url=?,icon_url=?,gallery=?,tags=?,origin_url=?,origin_author=?,origin_author_url=?,origin_downloads=?,origin_followers=?,updated_at=? WHERE id=?`);
     for (const m of cat.mods) {
       const author = uid(m.author, m.origin), ex = d.prepare("SELECT id FROM mods WHERE origin=? AND origin_id=?").get(m.origin, m.originId) as { id: number } | undefined;
       let id: number;

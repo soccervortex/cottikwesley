@@ -69,6 +69,11 @@ CREATE TABLE IF NOT EXISTS mod_deps(mod_id INTEGER NOT NULL REFERENCES mods(id) 
   dep_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'required', PRIMARY KEY(mod_id, dep_id));
 CREATE TABLE IF NOT EXISTS takedowns(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, kind TEXT NOT NULL,
   url TEXT NOT NULL, details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS claims(id INTEGER PRIMARY KEY, mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'started', method TEXT NOT NULL DEFAULT '', proof TEXT NOT NULL DEFAULT '', admin_note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), verified_at TEXT, decided_at TEXT);
+CREATE TABLE IF NOT EXISTS claim_objections(id INTEGER PRIMARY KEY, claim_id INTEGER NOT NULL REFERENCES claims(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS legacy_jobs(id TEXT PRIMARY KEY, slug TEXT NOT NULL, device TEXT NOT NULL, action TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending');
 `;
 
@@ -81,6 +86,7 @@ function migrate(d: Database) {
   for (const [c, def] of [["avatar_url", "TEXT"], ["external_url", "TEXT NOT NULL DEFAULT ''"], ["external_key", "TEXT"], ["imported", "INTEGER NOT NULL DEFAULT 0"]]) add("users", c, def);
   for (const [c, def] of [["email_verified", "INTEGER NOT NULL DEFAULT 0"], ["stripe_account", "TEXT"], ["connect_ready", "INTEGER NOT NULL DEFAULT 0"]]) add("users", c, def);
   add("payouts", "transfer_id", "TEXT");
+  add("mods", "claimed", "INTEGER NOT NULL DEFAULT 0");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS payouts_period ON payouts(creator_id, period);");
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS mods_origin ON mods(origin, origin_id) WHERE origin IS NOT NULL; CREATE UNIQUE INDEX IF NOT EXISTS users_ext ON users(external_key) WHERE external_key IS NOT NULL;");
 }
