@@ -1,0 +1,92 @@
+import Database from "better-sqlite3";
+import fs from "node:fs";
+import path from "node:path";
+
+/** All persistent data (database and uploaded files) lives under DATA_DIR. Default: ./.data */
+export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), ".data"));
+export const FILES_DIR = path.join(DATA_DIR, "files");
+export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+
+export const CATEGORIES = ["Gameplay", "Graphics", "Audio", "Utility", "Content", "Library"] as const;
+
+type GameSeed = { slug: string; name: string; tagline: string; genre: string; hue: number; loaders: string[]; versions: string[] };
+export const GAME_CATALOG: GameSeed[] = [
+  { slug: "voxelcraft", name: "Voxelcraft", tagline: "Build, mine and survive in an endless block world.", genre: "Sandbox", hue: 150, loaders: ["Anvil", "Loom", "Vanilla"], versions: ["1.21", "1.20.4", "1.19.2", "1.18.2"] },
+  { slug: "starforge", name: "Starforge", tagline: "Command fleets and forge stations across the outer rim.", genre: "Space strategy", hue: 215, loaders: ["Native", "Loom"], versions: ["4.2", "4.1", "3.9"] },
+  { slug: "ironveil", name: "Ironveil", tagline: "A grim fantasy RPG of broken crowns and old oaths.", genre: "Action RPG", hue: 12, loaders: ["Native", "Anvil"], versions: ["2.5", "2.4", "2.0"] },
+  { slug: "driftline", name: "Driftline", tagline: "Arcade racing with tuned cars and mountain passes.", genre: "Racing", hue: 285, loaders: ["Native"], versions: ["1.8", "1.7", "1.5"] },
+  { slug: "tidehaven", name: "Tidehaven", tagline: "Farm, fish and build a harbor town with friends.", genre: "Life sim", hue: 188, loaders: ["Loom", "Native"], versions: ["3.1", "3.0", "2.8"] },
+];
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'user',
+  plan TEXT NOT NULL DEFAULT 'free', banned INTEGER NOT NULL DEFAULT 0, is_seed INTEGER NOT NULL DEFAULT 0,
+  hue INTEGER NOT NULL DEFAULT 250, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS games(slug TEXT PRIMARY KEY, name TEXT NOT NULL, tagline TEXT NOT NULL, genre TEXT NOT NULL,
+  hue INTEGER NOT NULL, loaders TEXT NOT NULL, versions TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS mods(
+  id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, game_slug TEXT NOT NULL REFERENCES games(slug),
+  author_id INTEGER NOT NULL REFERENCES users(id), license TEXT NOT NULL DEFAULT 'MIT',
+  source_url TEXT NOT NULL DEFAULT '', issues_url TEXT NOT NULL DEFAULT '', icon_file TEXT,
+  premium INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', reject_reason TEXT NOT NULL DEFAULT '',
+  is_seed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS mods_game ON mods(game_slug, status);
+CREATE INDEX IF NOT EXISTS mods_author ON mods(author_id);
+CREATE TABLE IF NOT EXISTS versions(
+  id INTEGER PRIMARY KEY, mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, version TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'release', game_versions TEXT NOT NULL DEFAULT '[]', loaders TEXT NOT NULL DEFAULT '[]',
+  changelog TEXT NOT NULL DEFAULT '', file_path TEXT, file_name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+  sha256 TEXT NOT NULL DEFAULT '', downloads INTEGER NOT NULL DEFAULT 0, scan TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(mod_id, version));
+CREATE TABLE IF NOT EXISTS download_stats(mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, day TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(mod_id, day));
+CREATE TABLE IF NOT EXISTS dl_seen(key TEXT PRIMARY KEY, ts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS follows(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(user_id, mod_id));
+CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(user_id, mod_id));
+CREATE TABLE IF NOT EXISTS creator_follows(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  creator_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(user_id, creator_id));
+CREATE TABLE IF NOT EXISTS ratings(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, stars INTEGER NOT NULL, PRIMARY KEY(user_id, mod_id));
+CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id), body TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS comments_mod ON comments(mod_id);
+CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, target_type TEXT NOT NULL, target_id INTEGER NOT NULL,
+  reporter_id INTEGER REFERENCES users(id), reason TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS uploads(id TEXT PRIMARY KEY, user_id INTEGER, file_name TEXT NOT NULL, size INTEGER NOT NULL,
+  sha256 TEXT NOT NULL, path TEXT NOT NULL, scan TEXT NOT NULL DEFAULT '', used INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS subscriptions(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL, stripe_customer TEXT, stripe_subscription TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS payouts(id INTEGER PRIMARY KEY, creator_id INTEGER NOT NULL REFERENCES users(id),
+  period TEXT NOT NULL, cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS waitlist(email TEXT PRIMARY KEY COLLATE NOCASE, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS legacy_jobs(id TEXT PRIMARY KEY, slug TEXT NOT NULL, device TEXT NOT NULL, action TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending');
+`;
+
+type G = { __db?: Database.Database };
+const g = globalThis as unknown as G;
+
+function open(): Database.Database {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(FILES_DIR, { recursive: true });
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const d = new Database(path.join(DATA_DIR, "modplatform.db"));
+  d.pragma("journal_mode = WAL");
+  d.pragma("foreign_keys = ON");
+  d.pragma("busy_timeout = 5000");
+  d.exec(SCHEMA);
+  const ins = d.prepare("INSERT OR IGNORE INTO games(slug,name,tagline,genre,hue,loaders,versions) VALUES(?,?,?,?,?,?,?)");
+  for (const x of GAME_CATALOG) ins.run(x.slug, x.name, x.tagline, x.genre, x.hue, JSON.stringify(x.loaders), JSON.stringify(x.versions));
+  return d;
+}
+
+export const db = (): Database.Database => (g.__db ??= open());

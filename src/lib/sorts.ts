@@ -1,0 +1,1 @@
+export const SORTS = [["relevance", "Relevance"], ["downloads", "Most downloaded"], ["trending", "Trending"], ["updated", "Recently updated"], ["newest", "Newest"], ["followed", "Most followed"], ["rating", "Top rated"]] as const;

@@ -1,2 +1,5 @@
 /** @type {import("next").NextConfig} */
-export default {};
+export default {
+  experimental: { serverComponentsExternalPackages: ["better-sqlite3"] },
+  poweredByHeader: false,
+};

@@ -1,10 +1,11 @@
 import { NextRequest } from "next/server";
 import { authed, json, unauthorized } from "@/lib/api";
-import { db } from "@/lib/store";
+import { db } from "@/lib/db";
 /** POST {done:[jobId,...]} marks jobs complete and returns remaining pending jobs. */
 export async function POST(req: NextRequest) {
   if (!authed(req)) return unauthorized();
   const { done = [] } = await req.json().catch(() => ({}));
-  for (const j of db.mobile) if (done.includes(j.id)) j.state = "done";
-  return json({ pending: db.mobile.filter((j) => j.state === "pending") });
+  const up = db().prepare("UPDATE legacy_jobs SET state='done' WHERE id=?");
+  for (const id of Array.isArray(done) ? done : []) up.run(String(id));
+  return json({ pending: db().prepare("SELECT * FROM legacy_jobs WHERE state='pending'").all() });
 }

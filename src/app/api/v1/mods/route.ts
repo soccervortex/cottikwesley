@@ -1,9 +1,19 @@
 import { NextRequest } from "next/server";
-import { json } from "@/lib/api";
-import { searchMods } from "@/lib/store";
+import { actor, body, fail, json, str } from "@/lib/api";
+import { searchMods } from "@/lib/queries";
+import { createMod } from "@/lib/mods";
+import { stripeEnabled } from "@/lib/stripe";
+import { publicMod } from "@/lib/present";
+export const dynamic = "force-dynamic";
 export function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
-  const all = searchMods("", p.get("category") || "", p.get("game") || "");
-  const limit = Math.min(100, Number(p.get("limit") || 20)), offset = Number(p.get("offset") || 0);
-  return json({ total: all.length, mods: all.slice(offset, offset + limit) });
+  const { total, rows } = searchMods({ q: p.get("q") || "", game: p.get("game") || "", category: p.get("category") || "", loader: p.get("loader") || "", version: p.get("version") || "", sort: p.get("sort") || "", per: Number(p.get("limit") || 20), page: p.get("offset") ? Math.floor(Number(p.get("offset")) / Math.max(1, Number(p.get("limit") || 20))) + 1 : Number(p.get("page") || 1) });
+  return json({ total, mods: rows.map(publicMod) });
+}
+export async function POST(req: NextRequest) {
+  const u = actor(req); if (!u) return fail("Log in first", 401);
+  const b = await body(req);
+  const r = createMod(u.id, { name: str(b.name, 80), summary: str(b.summary, 200), description: str(b.description, 20000), category: str(b.category, 30), game: str(b.game, 40).toLowerCase(), license: str(b.license, 40), source_url: str(b.source_url, 200), issues_url: str(b.issues_url, 200), premium: !!b.premium && stripeEnabled() }, u.role === "admin");
+  if ("error" in r) return fail(r.error);
+  return json(r, 201);
 }
