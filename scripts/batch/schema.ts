@@ -26,7 +26,9 @@ export function normalize(raw: any): BRecord | string {
     const slug = str(raw.slug);
     if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(slug)) return `game: bad slug "${slug}"`;
     if (!str(raw.name)) return `game ${slug}: missing name`;
-    if (raw.official && !https(str(raw.official))) return `game ${slug}: official must be an https URL`;
+    // A non-https official site (some store entries only have http) falls back to the Steam store page found in the artwork URL.
+    const app = /steam\/apps\/(\d+)\//.exec(String(raw.icon || raw.banner || ""))?.[1];
+    if (raw.official && !https(str(raw.official))) raw.official = app ? `https://store.steampowered.com/app/${app}` : "";
     return { type: "game", slug, name: str(raw.name).slice(0, 80), tagline: str(raw.tagline).slice(0, 200), genre: str(raw.genre, "Game").slice(0, 40), hue: num(raw.hue) % 360, loaders: arr(raw.loaders, 12), versions: arr(raw.versions, 24), icon: media(raw.icon), banner: media(raw.banner), credit: str(raw.credit, "Official store artwork, property of its respective owners."), official: str(raw.official) };
   }
   if (t === "creator") {

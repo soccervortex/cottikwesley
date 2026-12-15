@@ -31,19 +31,21 @@ export function gh<T = any>(apiPath: string, raw = false): T | null {
 }
 
 /** Download an image, resize it and store it as webp under public/media. Returns the public path or null. Skips work when the file already exists. */
+const failedImages = new Set<string>(); // images that could not be fetched in this run are not retried (the parallel prefetch already tried)
 export async function saveImage(url: string, rel: string, o: { w: number; h?: number; min?: number; q?: number } = { w: 960 }): Promise<string | null> {
   const file = rel.replace(/\.\w+$/, "") + ".webp", dest = path.join(PUBLIC, file);
   if (fs.existsSync(dest)) return "/" + file;
+  if (failedImages.has(dest)) return null;
   try {
-    const r = await get(url); if (!r.ok) return null;
+    const r = await get(url); if (!r.ok) { failedImages.add(dest); return null; }
     const buf = Buffer.from(await r.arrayBuffer());
     const img = sharp(buf, { animated: false }), meta = await img.metadata();
-    if (!meta.width || !meta.height || meta.width < (o.min ?? 0)) return null;
+    if (!meta.width || !meta.height || meta.width < (o.min ?? 0)) { failedImages.add(dest); return null; }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const out = await img.resize(o.w, o.h, { fit: "cover", position: "attention", withoutEnlargement: !o.h }).webp({ quality: o.q ?? 74 }).toBuffer();
     fs.writeFileSync(dest, out);
     return "/" + file;
-  } catch { return null; }
+  } catch { failedImages.add(dest); return null; }
 }
 
 /** Reduce markdown or HTML to the small markdown subset the site renders (headings, lists, bold, code, links). */

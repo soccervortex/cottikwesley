@@ -4,3 +4,4 @@ node_modules
 .data
 data/batch/generated/
 data/batch/.state.json
+data/cache/
