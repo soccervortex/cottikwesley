@@ -5,3 +5,4 @@ node_modules
 data/batch/generated/
 data/batch/.state.json
 data/cache/
+tsconfig.tsbuildinfo

@@ -22,34 +22,34 @@ export async function onboardingLink(u: U): Promise<string> {
   if (!acct) {
     const a = await stripe("POST", "/accounts", { type: "express", business_type: "individual", email: u.email, "business_profile[url]": `${siteUrl()}/creators/${encodeURIComponent(u.username)}`, "settings[payouts][schedule][interval]": "monthly", "settings[payouts][schedule][monthly_anchor]": "1", "capabilities[transfers][requested]": "true", "metadata[user_id]": String(u.id) }, `acct-user-${u.id}`);
     acct = a.id as string;
-    db().prepare("UPDATE users SET stripe_account=? WHERE id=?").run(acct, u.id);
+    await db().prepare("UPDATE users SET stripe_account=? WHERE id=?").run(acct, u.id);
   }
   const l = await stripe("POST", "/account_links", { account: acct!, type: "account_onboarding", refresh_url: `${siteUrl()}/settings?connect=refresh`, return_url: `${siteUrl()}/settings?connect=return` });
   return l.url as string;
 }
 /** Reads the account from Stripe and stores whether payouts can be sent. */
 export async function refreshStatus(userId: number): Promise<boolean> {
-  const u = db().prepare("SELECT stripe_account FROM users WHERE id=?").get(userId) as { stripe_account: string | null } | undefined;
+  const u = (await db().prepare("SELECT stripe_account FROM users WHERE id=?").get(userId)) as { stripe_account: string | null } | undefined;
   if (!u?.stripe_account) return false;
   const a = await stripe("GET", `/accounts/${u.stripe_account}`);
   const ready = !!(a.payouts_enabled && a.details_submitted);
-  db().prepare("UPDATE users SET connect_ready=? WHERE id=?").run(ready ? 1 : 0, userId);
+  await db().prepare("UPDATE users SET connect_ready=? WHERE id=?").run(ready ? 1 : 0, userId);
   return ready;
 }
-export function markAccountUpdated(acct: { id?: string; payouts_enabled?: boolean; details_submitted?: boolean }) {
-  if (acct.id) db().prepare("UPDATE users SET connect_ready=? WHERE stripe_account=?").run(acct.payouts_enabled && acct.details_submitted ? 1 : 0, acct.id);
+export async function markAccountUpdated(acct: { id?: string; payouts_enabled?: boolean; details_submitted?: boolean }) {
+  if (acct.id) await db().prepare("UPDATE users SET connect_ready=? WHERE stripe_account=?").run(acct.payouts_enabled && acct.details_submitted ? 1 : 0, acct.id);
 }
 
 /** Splits a pool (cents of Plus revenue for a month, YYYY-MM) over creators by downloads of their Plus mods that month. Idempotent per creator and period. */
-export function computePeriod(period: string, poolCents: number) {
+export async function computePeriod(period: string, poolCents: number) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || !Number.isInteger(poolCents) || poolCents <= 0) throw new Error("period must be YYYY-MM and pool a positive number of cents");
-  const rows = db().prepare(`SELECT m.author_id AS id, SUM(s.count) AS n FROM download_stats s JOIN mods m ON m.id=s.mod_id WHERE m.premium=1 AND m.status='approved' AND strftime('%Y-%m', s.day)=? GROUP BY m.author_id`).all(period) as { id: number; n: number }[];
+  const rows = await db().prepare(`SELECT m.author_id AS id, SUM(s.count) AS n FROM download_stats s JOIN mods m ON m.id=s.mod_id WHERE m.premium=1 AND m.status='approved' AND substr(s.day,1,7)=? GROUP BY m.author_id`).all(period) as { id: number; n: number }[];
   const total = rows.reduce((a, r) => a + r.n, 0);
   if (!total) return [];
   const out: { creator: number; cents: number }[] = [];
   for (const r of rows) {
     const share = splitRevenue(Math.floor((poolCents * r.n) / total), r.n);
-    db().prepare("INSERT INTO payouts(creator_id,period,cents) VALUES(?,?,?) ON CONFLICT(creator_id,period) DO NOTHING").run(r.id, period, share.creator);
+    await db().prepare("INSERT INTO payouts(creator_id,period,cents) VALUES(?,?,?) ON CONFLICT(creator_id,period) DO NOTHING").run(r.id, period, share.creator);
     out.push({ creator: r.id, cents: share.creator });
   }
   return out;
@@ -57,13 +57,13 @@ export function computePeriod(period: string, poolCents: number) {
 /** Sends pending payouts to creators whose account is ready and whose total reaches the minimum. The idempotency key makes a rerun safe. */
 export async function runPayouts() {
   const res: { id: number; status: string; error?: string }[] = [];
-  const rows = db().prepare(`SELECT p.id,p.cents,p.period,u.stripe_account,u.connect_ready FROM payouts p JOIN users u ON u.id=p.creator_id WHERE p.status='pending'`).all() as { id: number; cents: number; period: string; stripe_account: string | null; connect_ready: number }[];
+  const rows = await db().prepare(`SELECT p.id,p.cents,p.period,u.stripe_account,u.connect_ready FROM payouts p JOIN users u ON u.id=p.creator_id WHERE p.status='pending'`).all() as { id: number; cents: number; period: string; stripe_account: string | null; connect_ready: number }[];
   for (const p of rows) {
     if (!p.stripe_account || !p.connect_ready) { res.push({ id: p.id, status: "waiting for onboarding" }); continue; }
     if (p.cents < MIN_PAYOUT_CENTS) { res.push({ id: p.id, status: "below minimum" }); continue; }
     try {
       const t = await stripe("POST", "/transfers", { amount: String(p.cents), currency: "eur", destination: p.stripe_account, description: `ModPlatform payout ${p.period}`, "metadata[payout_id]": String(p.id) }, `payout-${p.id}`);
-      db().prepare("UPDATE payouts SET status='paid', transfer_id=? WHERE id=?").run(t.id, p.id);
+      await db().prepare("UPDATE payouts SET status='paid', transfer_id=? WHERE id=?").run(t.id, p.id);
       res.push({ id: p.id, status: "paid" });
     } catch (e) { res.push({ id: p.id, status: "failed", error: e instanceof Error ? e.message : "error" }); }
   }

@@ -22,7 +22,7 @@ const headers = [
 ];
 /** @type {import("next").NextConfig} */
 export default {
-  experimental: { serverComponentsExternalPackages: ["sharp"] },
+  experimental: { serverComponentsExternalPackages: ["sharp", "pg", "@electric-sql/pglite"], instrumentationHook: true },
   poweredByHeader: false,
   images: { formats: ["image/webp"], minimumCacheTTL: 86400 },
   async headers() { return [{ source: "/:path*", headers }]; },

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import SafeImage from "./SafeImage";
 import React from "react";
 export function Empty({ title, text, href, cta }: { title: string; text: string; href?: string; cta?: string }) {
   return (<div className="panel p-10 text-center"><h3 className="text-lg">{title}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">{text}</p>{href ? <Link href={href} className="btn mt-5">{cta}</Link> : null}</div>);
@@ -33,4 +33,4 @@ export function Bars({ data, label }: { data: { day: string; count: number }[]; 
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="panel p-4"><p className="text-xs uppercase tracking-[.08em] text-muted">{label}</p><p className="mt-1 text-2xl font-semibold text-ink tnum">{value}</p>{hint ? <p className="mt-0.5 text-xs text-dim">{hint}</p> : null}</div>;
 }
-export const Avatar = ({ name, hue, size = 40, src }: { name: string; hue: number; size?: number; src?: string | null }) => src ? <Image src={src} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} /> : <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-white" style={{ width: size, height: size, background: `hsl(${hue} 45% 32%)`, fontSize: size / 2.4 }}>{name[0]?.toUpperCase()}</span>;
+export const Avatar = ({ name, hue, size = 40, src }: { name: string; hue: number; size?: number; src?: string | null }) => src ? <SafeImage src={src} fallbackName={name} hue={hue} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} /> : <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-white" style={{ width: size, height: size, background: `hsl(${hue} 45% 32%)`, fontSize: size / 2.4 }}>{name[0]?.toUpperCase()}</span>;

@@ -6,8 +6,8 @@ import { stripeEnabled } from "@/lib/stripe";
 export const metadata: Metadata = { title: "Premium and creator payouts", description: "ModPlatform Plus and how creators are paid." };
 export const dynamic = "force-dynamic";
 const perks = ["Download Plus mods from creators who opt in", "Faster download queue and no ads", "Early access to betas", "70% of every Plus payment goes to creators"];
-export default function Premium({ searchParams }: { searchParams: { plus?: string } }) {
-  const u = getUser(), on = stripeEnabled();
+export default async function Premium({ searchParams }: { searchParams: { plus?: string } }) {
+  const u = await getUser(), on = stripeEnabled();
   return (<div className="wrap py-10"><p className="eyebrow">Premium</p><h1 className="mt-1 max-w-2xl text-4xl" style={{ letterSpacing: "-0.03em" }}>Support the people who make your mods</h1><p className="mt-3 max-w-xl text-muted">One subscription, shared with creators by how much you actually download. No hidden cuts, a published rate and a monthly statement.</p>
     {searchParams.plus ? <p role="status" className="mt-4 rounded-md border border-dl/40 bg-dl/10 p-3 text-sm text-dl2">Thanks! Your Plus plan activates as soon as payment is confirmed.</p> : null}
     <div className="mt-10 grid gap-6 lg:grid-cols-2">

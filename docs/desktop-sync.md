@@ -1,6 +1,6 @@
 # Desktop sync (design)
 
-Goal: a user adds a mod on their phone, and the PC client downloads and installs it by itself the next time the PC starts. Status: design only, no client yet.
+Goal: a user adds a mod on their phone, and the PC client downloads and installs it by itself the next time the PC starts. Status: the server side is implemented (tables, API, website UI). The desktop client is started and follows this contract; it is not part of this repository.
 
 ## Building blocks that already exist
 
@@ -43,6 +43,16 @@ Table `devices`: id, user_id, name, kind (`desktop`, `mobile`), token_hash, last
 - Device tokens are scoped to the queue and download only, rate limited, revocable.
 - Install paths are chosen by the client from a fixed list per game, never from server input. Reject zip entries that escape the target (same zip slip check as `filecheck.ts`).
 - Premium or paid mods are only delivered when the account owns them. Stripe stays off until payments are enabled.
+
+## Implemented server side
+
+- Tables `devices` and `sync_queue` are created at startup (`src/lib/db.ts`). Unique open item per user, mod and device, so a double tap adds nothing.
+- Code: `src/lib/sync.ts`, routes under `src/app/api/v1/sync/` (`devices`, `queue`, `queue/[id]`).
+- Website: "Send to my PC" on every mod page, and a "Sync to your PC" section on `/library` (queue with cancel and retry, device list, token shown once).
+- Device tokens start with `mpd_`, only the SHA-256 hash is stored, they are revocable and can use only the queue endpoints and `/api/v1/download`.
+- `GET /api/v1/sync/queue` (device token) returns `items[]` with `id`, `mod`, `version` (`file_name`, `size`, `sha256`), `download_url`. It marks queued items as `delivered`.
+- `POST /api/v1/sync/queue/:id` (device token) with `{status: "done"|"failed", error?}` acknowledges. Session users post `{action: "cancel"|"retry"}`.
+- The old static token endpoints `/api/v1/mobile/*` (table `legacy_jobs`) remain for compatibility.
 
 ## Open points
 

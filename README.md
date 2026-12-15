@@ -10,7 +10,7 @@ npm run import         # optional: refetch real mods and images from the sources
 npm run import:load    # load data/catalog.json into the database (also happens automatically on first start)
 npm run build && npm start
 ```
-Requires Node 22.13+ (uses the built-in `node:sqlite`, so no native build or Python is needed).
+Requires Node 20+. The database is PostgreSQL (`DATABASE_URL`). Without `DATABASE_URL` the app falls back to an embedded local PostgreSQL (PGlite, development only, stored in `DATA_DIR/pgdata`). See `docs/env.md`.
 
 ## Real catalog
 `data/catalog.json` and `public/media` are committed, so a fresh deploy starts with 10 real games and about 250 real mods. The database loads the catalog on start and reloads it when the file changes (sample content from older versions is removed, accounts and site-side counters are kept).
@@ -18,17 +18,18 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`, so no native build or Pyt
 
 ## Deploying on StrataHost
 I could not find a StrataHost Dockerfile, volume list or panel docs in this repository or on this machine, so the following is **not verified against StrataHost** and must be checked in the StrataHost panel:
-1. Find out which folder survives a redeploy (a persistent volume or a path outside the app folder). Set `DATA_DIR` to it (for example `/data` or `/home/<user>/modplatform-data`). Everything user made lives there: `modplatform.db` (+ `-wal`/`-shm`), `uploads/`, `files/` (icons, gallery images).
-2. Run Node 22.13 or newer (`node:sqlite`). Tested on Node 22.24.
-3. Set the env vars below in the panel (never commit them). Start command: `npm run build && npm start` (or `next start -p $PORT`).
-4. After deploying open `/api/v1/health`: `{"ok":true,"dataDirConfigured":true,"writable":true}`. Then create an account, redeploy, and check the account is still there. If it is gone, `DATA_DIR` is not on persistent storage.
-5. `data/catalog.json` and `public/media` come from the repository. On every start the catalog is only merged into the database: it updates imported mods and deletes only sample rows (`is_seed=1`). Accounts, user uploads, comments, ratings and follows are never touched (checked by `npm run check`).
+1. Set `DATABASE_URL` (PostgreSQL connection string, the StrataHost `modplatform-db` server). Accounts, favorites, claims, comments and the sync queue live there and survive redeploys. Tables are created automatically and idempotently at startup.
+2. The catalog (`data/catalog.json`, `data/catalog/*.json`) is loaded into PostgreSQL at startup in the background (about 10k mods, 538 games, first load takes about a minute) and skipped when the files did not change.
+3. Set the env vars in `docs/env.md` in the panel (never commit them). Start command: `npm run build && npm start` (or `next start -p $PORT`).
+4. After deploying open `/api/v1/health`: `{"ok":true,"database":"postgres","catalogMods":10902,...}`.
+5. `data/catalog*.json` and `public/media` come from the repository. On start the catalog is only merged into the database: it updates imported mods and deletes only sample rows (`is_seed=1`). Accounts, user uploads, comments, ratings and follows are never touched (checked by `npm run check`).
 6. Put the site behind HTTPS; the session cookie is `Secure` in production and HSTS is sent. Rate limits use the last `X-Forwarded-For` entry, so the app must sit behind exactly one trusted reverse proxy.
 
 ### Environment variables
 | Variable | Needed | Purpose |
 | --- | --- | --- |
-| `DATA_DIR` | **yes** | Persistent folder for database and files |
+| `DATABASE_URL` | **yes** | PostgreSQL connection string |
+| `DATA_DIR` | for uploads | Persistent folder for uploaded mod files and icons (the database is no longer stored there) |
 | `NEXT_PUBLIC_SITE_URL` | **yes** | `https://modplatform.stratahost.xyz`: links in emails, sitemap, OpenGraph |
 | `ADMIN_USERNAMES` | **yes** | Usernames that become admin (register them first) |
 | `API_TOKEN` | no | Legacy bearer token API; disabled in production when unset |

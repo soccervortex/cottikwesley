@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit",
     "import": "tsx scripts/import/index.ts",
     "check": "tsx scripts/check.ts",
+    "audit:images": "tsx scripts/audit-images.ts",
     "batch:import": "tsx scripts/batch/import.ts",
     "fetch": "tsx scripts/batch/fetch.ts",
     "batch:repair": "tsx scripts/batch/repair.ts",
@@ -17,7 +18,10 @@
     "import:load": "tsx scripts/import/load.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/pg": "^8.23.1",
     "next": "^14.2.15",
+    "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "sharp": "^0.35.6"

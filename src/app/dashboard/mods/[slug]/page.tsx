@@ -11,12 +11,12 @@ import { stripeEnabled } from "@/lib/stripe";
 import { dateOf, fmt, mb } from "@/lib/ui";
 export const metadata: Metadata = { title: "Manage mod", robots: { index: false } };
 export const dynamic = "force-dynamic";
-export default function Manage({ params, searchParams }: { params: { slug: string }; searchParams: { published?: string } }) {
-  const u = getUser(); if (!u) redirect(`/login?next=/dashboard/mods/${params.slug}`);
-  const m = modBySlug(params.slug);
+export default async function Manage({ params, searchParams }: { params: { slug: string }; searchParams: { published?: string } }) {
+  const u = await getUser(); if (!u) redirect(`/login?next=/dashboard/mods/${params.slug}`);
+  const m = await modBySlug(params.slug);
   if (!m || (m.author_id !== u.id && u.role === "user")) notFound();
-  const vs = versionsOf(m.id), days = dailyDownloads([m.id], 30);
-  const row = db().prepare("SELECT source_url,issues_url FROM mods WHERE id=?").get(m.id) as { source_url: string; issues_url: string };
+  const vs = await versionsOf(m.id), days = await dailyDownloads([m.id], 30);
+  const row = await db().prepare("SELECT source_url,issues_url FROM mods WHERE id=?").get(m.id) as { source_url: string; issues_url: string };
   return (<div className="wrap py-10"><nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted"><Link href="/dashboard" className="hover:text-ink">Dashboard</Link> / {m.name}</nav>
     <h1 className="text-3xl">{m.name}</h1>
     {searchParams.published ? <p role="status" className="mt-4 rounded-md border border-dl/40 bg-dl/10 p-3 text-sm text-dl2">{m.status === "approved" ? "Published. Your mod is live." : "Uploaded. A moderator will review your mod before it appears publicly."}</p> : null}
@@ -26,11 +26,11 @@ export default function Manage({ params, searchParams }: { params: { slug: strin
     <h2 className="h2 mb-4 mt-10">Versions</h2>
     <div className="panel relative overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase tracking-[.08em] text-muted"><tr><th className="p-3 font-medium">Version</th><th className="font-medium">Channel</th><th className="font-medium">Game</th><th className="font-medium">Size</th><th className="font-medium">Downloads</th><th className="p-3 font-medium">Date</th></tr></thead><tbody className="divide-y divide-line">{vs.map((v) => <tr key={v.id}><td className="p-3 text-ink">{v.version}</td><td>{v.channel}</td><td className="tnum">{v.game_versions.join(", ")}</td><td className="tnum">{mb(v.size)}</td><td className="tnum">{v.downloads}</td><td className="p-3">{dateOf(v.created_at)}</td></tr>)}</tbody></table></div>
     <h2 className="h2 mb-4 mt-10">Upload a new version</h2>
-    <UploadWizard games={listGames()} existing={{ slug: m.slug, game: m.game_slug, name: m.name }} premiumEnabled={stripeEnabled()} />
+    <UploadWizard games={await listGames()} existing={{ slug: m.slug, game: m.game_slug, name: m.name }} premiumEnabled={stripeEnabled()} />
     <h2 className="h2 mb-4 mt-10">Gallery</h2>
-    <GalleryManager slug={m.slug} images={galleryOf(m.id)} />
+    <GalleryManager slug={m.slug} images={await galleryOf(m.id)} />
     <h2 className="h2 mb-4 mt-10">Dependencies</h2>
-    <DepsManager slug={m.slug} deps={depsOf(m.id)} />
+    <DepsManager slug={m.slug} deps={await depsOf(m.id)} />
     <h2 className="h2 mb-4 mt-10">Edit details</h2>
-    <EditModForm m={{ slug: m.slug, name: m.name, summary: m.summary, description: modDescription(m.id), category: m.category, license: m.license, source_url: row.source_url, issues_url: row.issues_url }} /></div>);
+    <EditModForm m={{ slug: m.slug, name: m.name, summary: m.summary, description: await modDescription(m.id), category: m.category, license: m.license, source_url: row.source_url, issues_url: row.issues_url }} /></div>);
 }

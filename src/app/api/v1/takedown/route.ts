@@ -16,13 +16,13 @@ export async function POST(req: NextRequest) {
   if (!/^https?:\/\//i.test(url)) return fail("Enter the full address (https://...) of the page you are reporting");
   if (details.length < 20) return fail("Describe the work and why you object (at least 20 characters)");
   if (kind === "copyright" && !(b.goodFaith === true && b.accurate === true)) return fail("Please confirm both statements");
-  const id = Number(db().prepare("INSERT INTO takedowns(name,email,kind,url,details) VALUES(?,?,?,?,?)").run(name, email, kind, url, details).lastInsertRowid);
+  const id = Number((await db().prepare("INSERT INTO takedowns(name,email,kind,url,details) VALUES(?,?,?,?,?)").run(name, email, kind, url, details)).lastInsertRowid);
   if (process.env.CONTACT_EMAIL) void sendMail(process.env.CONTACT_EMAIL, `Takedown request #${id}`, `From: ${name} <${email}>\nType: ${kind}\nURL: ${url}\n\n${details}`);
   return json({ ok: true, id }, 201);
 }
 export async function PATCH(req: NextRequest) {
-  const u = actor(req); if (!u || u.role === "user") return fail("forbidden", 403);
+  const u = await actor(req); if (!u || u.role === "user") return fail("forbidden", 403);
   const b = await body(req);
-  db().prepare("UPDATE takedowns SET status='handled' WHERE id=?").run(Number(b.id));
+  await db().prepare("UPDATE takedowns SET status='handled' WHERE id=?").run(Number(b.id));
   return json({ ok: true });
 }

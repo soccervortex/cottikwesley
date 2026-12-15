@@ -17,7 +17,7 @@ const safe = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
  *     Without draft (legacy) it also creates a pending mod (name, game, category, version params).
  */
 export async function POST(req: NextRequest) {
-  const u = actor(req); if (!u) return fail("unauthorized", 401);
+  const u = await actor(req); if (!u) return fail("unauthorized", 401);
   if (mailEnabled() && !u.email_verified && u.role === "user") return fail("Confirm your email address first (see Settings).", 403);
   const p = req.nextUrl.searchParams;
   const id = safe(p.get("id") || "");
@@ -39,14 +39,14 @@ export async function POST(req: NextRequest) {
     if (want && crypto.createHash("sha256").update(buf).digest("hex") !== want) return json({ error: "Checksum mismatch: the file was damaged during upload. Try again.", status: "rejected" }, 422);
     const scan = await scanBuffer(buf);
     if (!scan.clean) return json({ id, size: buf.length, scan, error: "Rejected by the malware scan: " + scan.result, status: "rejected" }, 422);
-    const sha = saveUploadRecord(id, u.id, filename, buf, scan.result);
+    const sha = await saveUploadRecord(id, u.id, filename, buf, scan.result);
     if (p.get("draft")) return json({ id, size: buf.length, sha256: sha, fileName: filename, scan, status: "uploaded" }, 201);
-    const g = db().prepare("SELECT slug,loaders,versions FROM games WHERE slug=?").get((p.get("game") || "").toLowerCase()) as { slug: string; loaders: string; versions: string } | undefined
-      ?? db().prepare("SELECT slug,loaders,versions FROM games ORDER BY slug LIMIT 1").get() as { slug: string; loaders: string; versions: string };
+    const g = await db().prepare("SELECT slug,loaders,versions FROM games WHERE slug=?").get((p.get("game") || "").toLowerCase()) as { slug: string; loaders: string; versions: string } | undefined
+      ?? await db().prepare("SELECT slug,loaders,versions FROM games ORDER BY slug LIMIT 1").get() as { slug: string; loaders: string; versions: string };
     const name = (p.get("name") || filename.replace(/\.[^.]+$/, "") || "Untitled").slice(0, 80);
-    const m = createMod(u.id, { name, summary: p.get("summary") || "", description: "", category: p.get("category") || "Utility", game: g.slug }, u.role === "admin" && u.username !== "api");
+    const m = await createMod(u.id, { name, summary: p.get("summary") || "", description: "", category: p.get("category") || "Utility", game: g.slug }, u.role === "admin" && u.username !== "api");
     if ("error" in m) return fail(m.error);
-    const v = addVersion(m.id, u.id, { version: p.get("version") || "1.0.0", gameVersions: [JSON.parse(g.versions)[0]], loaders: [JSON.parse(g.loaders)[0]], uploadId: id }, true);
+    const v = await addVersion(m.id, u.id, { version: p.get("version") || "1.0.0", gameVersions: [JSON.parse(g.versions)[0]], loaders: [JSON.parse(g.loaders)[0]], uploadId: id }, true);
     if ("error" in v) return fail(v.error);
     return json({ id, slug: m.slug, size: buf.length, scan, status: m.status === "approved" ? "published" : "pending_review" }, 201);
   }

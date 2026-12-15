@@ -15,18 +15,18 @@ export function authed(req: NextRequest) {
 export const unauthorized = () => fail("unauthorized", 401);
 
 /** The service account user that owns content created through the legacy token. */
-export function serviceUser(): User {
+export async function serviceUser(): Promise<User> {
   const d = db();
-  let u = d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at,email_verified FROM users WHERE username='api'").get() as User | undefined;
+  let u = (await d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at,email_verified FROM users WHERE username='api'").get()) as User | undefined;
   if (!u) {
-    d.prepare("INSERT INTO users(username,email,password_hash,role,bio) VALUES('api','api@localhost.invalid',?, 'mod','Service account for API uploads')").run("x$" + crypto.randomBytes(8).toString("hex"));
-    u = d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at,email_verified FROM users WHERE username='api'").get() as User;
+    await d.prepare("INSERT INTO users(username,email,password_hash,role,bio) VALUES('api','api@localhost.invalid',?, 'mod','Service account for API uploads') ON CONFLICT DO NOTHING").run("x$" + crypto.randomBytes(8).toString("hex"));
+    u = (await d.prepare("SELECT id,username,email,role,plan,bio,banned,hue,created_at,email_verified FROM users WHERE username='api'").get()) as User;
   }
   return u;
 }
 /** Resolves the caller: session user, or the service account when the legacy bearer token is valid. */
-export function actor(req: NextRequest): User | null {
-  return userFromReq(req) ?? (authed(req) ? { ...serviceUser(), role: "admin" } : null);
+export async function actor(req: NextRequest): Promise<User | null> {
+  return (await userFromReq(req)) ?? (authed(req) ? { ...(await serviceUser()), role: "admin" } : null);
 }
 export { hashPassword };
 export async function body<T = Record<string, unknown>>(req: NextRequest): Promise<T> {

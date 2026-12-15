@@ -3,7 +3,7 @@ import type { Game, ModRow, VersionRow } from "./types";
 
 const BASE = `SELECT m.id,m.slug,m.name,m.summary,m.category,m.game_slug,g.name AS game,g.hue,g.icon AS game_icon,g.banner AS game_banner,u.avatar_url,m.icon_url,m.gallery,m.tags,m.origin,m.origin_url,m.origin_author,m.origin_author_url,u.username AS author,m.author_id,
  m.premium,m.status,m.is_seed,m.icon_file,m.license,m.created_at,m.updated_at,m.reject_reason,
- COALESCE((SELECT SUM(downloads) FROM versions WHERE mod_id=m.id),0) AS downloads,
+ m.downloads_total AS downloads,
  COALESCE((SELECT SUM(count) FROM download_stats WHERE mod_id=m.id AND day>=date('now','-30 day')),0) AS recent,
  (SELECT version FROM versions WHERE mod_id=m.id ORDER BY id DESC LIMIT 1) AS version,
  (SELECT size FROM versions WHERE mod_id=m.id ORDER BY id DESC LIMIT 1) AS size,
@@ -20,7 +20,7 @@ const fix = (r: Raw): ModRow => ({ ...r, loaders: JSON.parse(r.loaders || "[]"),
 
 export type Filters = { q?: string; game?: string; category?: string; loader?: string; version?: string; sort?: string; page?: number; per?: number; author?: number; status?: string; premium?: boolean; tag?: string; ids?: number[] };
 
-export function searchMods(f: Filters = {}): { total: number; rows: ModRow[] } {
+export async function searchMods(f: Filters = {}): Promise<{ total: number; rows: ModRow[] }> {
   const w: string[] = [], p: unknown[] = [];
   w.push("m.status=?"); p.push(f.status || "approved");
   if (f.q?.trim()) {
@@ -40,88 +40,91 @@ export function searchMods(f: Filters = {}): { total: number; rows: ModRow[] } {
   const rel = q ? `CASE WHEN lower(m.name)=? THEN 0 WHEN lower(m.name) LIKE ? THEN 1 ELSE 2 END, ` : "";
   const order = { downloads: "downloads DESC", trending: "recent DESC, downloads DESC", updated: "m.updated_at DESC", newest: "m.created_at DESC", followed: "followers DESC", rating: "rating DESC, rating_count DESC", relevance: "downloads DESC" }[f.sort || (q ? "relevance" : "downloads")] || "downloads DESC";
   const per = Math.min(100, Math.max(1, f.per ?? 24)), page = Math.max(1, f.page ?? 1);
-  const total = (db().prepare(`SELECT COUNT(*) c FROM mods m JOIN users u ON u.id=m.author_id${where}`).get(...p) as { c: number }).c;
+  const total = ((await db().prepare(`SELECT COUNT(*) c FROM mods m${f.q?.trim() ? " JOIN users u ON u.id=m.author_id" : ""}${where}`).get(...p)) as { c: number }).c;
   const ord = (f.sort === "relevance" || (!f.sort && q)) && q ? rel + order : order;
   const args = [...p, ...(ord.startsWith("CASE") ? [q, `${q}%`] : []), per, (page - 1) * per];
-  const rows = (db().prepare(`${BASE}${where} ORDER BY ${ord}, m.id LIMIT ? OFFSET ?`).all(...args) as Raw[]).map(fix);
+  const rows = ((await db().prepare(`${BASE}${where} ORDER BY ${ord}, m.id LIMIT ? OFFSET ?`).all(...args)) as Raw[]).map(fix);
   return { total, rows };
 }
 
-export function modBySlug(slug: string): ModRow | null {
-  const r = db().prepare(`${BASE} WHERE m.slug=?`).get(slug) as Raw | undefined;
+export async function modBySlug(slug: string): Promise<ModRow | null> {
+  const r = (await db().prepare(`${BASE} WHERE m.slug=?`).get(slug)) as Raw | undefined;
   return r ? fix(r) : null;
 }
-export function modById(id: number): ModRow | null {
-  const r = db().prepare(`${BASE} WHERE m.id=?`).get(id) as Raw | undefined;
+export async function modById(id: number): Promise<ModRow | null> {
+  const r = (await db().prepare(`${BASE} WHERE m.id=?`).get(id)) as Raw | undefined;
   return r ? fix(r) : null;
 }
-export const modDescription = (id: number) => (db().prepare("SELECT description FROM mods WHERE id=?").get(id) as { description: string }).description;
+export const modDescription = async (id: number) => ((await db().prepare("SELECT description FROM mods WHERE id=?").get(id)) as { description: string }).description;
 
 type RawV = Omit<VersionRow, "game_versions" | "loaders"> & { game_versions: string; loaders: string };
-export function versionsOf(modId: number): VersionRow[] {
-  return (db().prepare("SELECT * FROM versions WHERE mod_id=? ORDER BY id DESC").all(modId) as RawV[]).map((v) => ({ ...v, game_versions: JSON.parse(v.game_versions), loaders: JSON.parse(v.loaders) }));
+export async function versionsOf(modId: number): Promise<VersionRow[]> {
+  return ((await db().prepare("SELECT * FROM versions WHERE mod_id=? ORDER BY id DESC").all(modId)) as RawV[]).map((v) => ({ ...v, game_versions: JSON.parse(v.game_versions), loaders: JSON.parse(v.loaders) }));
 }
 
-export function listGames(): (Game & { mods: number; downloads: number })[] {
-  const rows = db().prepare(`SELECT g.*,(SELECT COUNT(*) FROM mods WHERE game_slug=g.slug AND status='approved') AS mods,
-    COALESCE((SELECT SUM(v.downloads) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.game_slug=g.slug AND m.status='approved'),0) AS downloads FROM games g ORDER BY downloads DESC, g.name`).all() as (Omit<Game, "loaders" | "versions"> & { loaders: string; versions: string; mods: number; downloads: number })[];
+/** Small TTL cache for aggregates that every page shows and that change slowly. */
+const cache = new Map<string, { at: number; v: unknown }>();
+async function memo<T>(key: string, ttlMs: number, f: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key); if (hit && Date.now() - hit.at < ttlMs) return hit.v as T;
+  const v = await f(); cache.set(key, { at: Date.now(), v }); return v;
+}
+export const listGames = (): Promise<(Game & { mods: number; downloads: number })[]> => memo("games", 60_000, async () => {
+  const rows = (await db().prepare(`SELECT g.*,COALESCE(s.mods,0) AS mods,COALESCE(s.downloads,0) AS downloads FROM games g
+    LEFT JOIN (SELECT m.game_slug,COUNT(DISTINCT m.id) AS mods,SUM(v.downloads) AS downloads FROM mods m LEFT JOIN versions v ON v.mod_id=m.id WHERE m.status='approved' GROUP BY m.game_slug) s ON s.game_slug=g.slug
+    ORDER BY downloads DESC, g.name`).all()) as (Omit<Game, "loaders" | "versions"> & { loaders: string; versions: string; mods: number; downloads: number })[];
   return rows.map((r) => ({ ...r, loaders: JSON.parse(r.loaders), versions: JSON.parse(r.versions) }));
-}
-export const gameBySlug = (slug: string) => listGames().find((g) => g.slug === slug.toLowerCase()) ?? null;
+});
+export const gameBySlug = async (slug: string) => (await listGames()).find((g) => g.slug === slug.toLowerCase()) ?? null;
 
-export function siteStats() {
-  return db().prepare(`SELECT (SELECT COUNT(*) FROM mods WHERE status='approved') AS mods,
+export const siteStats = () => memo("stats", 60_000, async () => await db().prepare(`SELECT (SELECT COUNT(*) FROM mods WHERE status='approved') AS mods,
     (SELECT COALESCE(SUM(downloads),0) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.status='approved') AS downloads,
     (SELECT COUNT(DISTINCT author_id) FROM mods WHERE status='approved') AS creators,
-    (SELECT COUNT(*) FROM games) AS games`).get() as { mods: number; downloads: number; creators: number; games: number };
-}
+    (SELECT COUNT(*) FROM games) AS games`).get() as { mods: number; downloads: number; creators: number; games: number });
 
 export type Creator = { avatar_url: string | null; external_url: string; id: number; username: string; bio: string; hue: number; created_at: string; mods: number; downloads: number; followers: number; is_seed: number };
-export function creators(limit = 50): Creator[] {
-  return db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,u.avatar_url,u.external_url,
+export const creators = (limit = 50): Promise<Creator[]> => memo("creators" + limit, 60_000, async () => await db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,u.avatar_url,u.external_url,
    (SELECT COUNT(*) FROM mods WHERE author_id=u.id AND status='approved') AS mods,
    COALESCE((SELECT SUM(v.downloads) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.author_id=u.id AND m.status='approved'),0) AS downloads,
    (SELECT COUNT(*) FROM creator_follows WHERE creator_id=u.id) AS followers
-   FROM users u WHERE EXISTS(SELECT 1 FROM mods WHERE author_id=u.id AND status='approved') ORDER BY downloads DESC LIMIT ?`).all(limit) as Creator[];
-}
-export function creatorByName(name: string): Creator | null {
-  return (db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,u.avatar_url,u.external_url,
+   FROM users u WHERE EXISTS(SELECT 1 FROM mods WHERE author_id=u.id AND status='approved') ORDER BY downloads DESC LIMIT ?`).all(limit) as Creator[]);
+export async function creatorByName(name: string): Promise<Creator | null> {
+  return ((await db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,u.avatar_url,u.external_url,
    (SELECT COUNT(*) FROM mods WHERE author_id=u.id AND status='approved') AS mods,
    COALESCE((SELECT SUM(v.downloads) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.author_id=u.id AND m.status='approved'),0) AS downloads,
-   (SELECT COUNT(*) FROM creator_follows WHERE creator_id=u.id) AS followers FROM users u WHERE u.username=?`).get(name) as Creator | undefined) ?? null;
+   (SELECT COUNT(*) FROM creator_follows WHERE creator_id=u.id) AS followers FROM users u WHERE u.username=?`).get(name)) as Creator | undefined) ?? null;
 }
 
 export type CommentRow = { id: number; body: string; created_at: string; username: string; user_id: number; hue: number };
-export const commentsOf = (modId: number) => db().prepare(`SELECT c.id,c.body,c.created_at,c.user_id,u.username,u.hue FROM comments c JOIN users u ON u.id=c.user_id WHERE c.mod_id=? AND c.hidden=0 ORDER BY c.id DESC LIMIT 100`).all(modId) as CommentRow[];
+export const commentsOf = async (modId: number) => await db().prepare(`SELECT c.id,c.body,c.created_at,c.user_id,u.username,u.hue FROM comments c JOIN users u ON u.id=c.user_id WHERE c.mod_id=? AND c.hidden=0 ORDER BY c.id DESC LIMIT 100`).all(modId) as CommentRow[];
 
 /** Daily downloads for the last N days, oldest first, zero filled. */
-export function dailyDownloads(modIds: number[] | "all", days = 30, authorId?: number) {
+export async function dailyDownloads(modIds: number[] | "all", days = 30, authorId?: number) {
   const out: { day: string; count: number }[] = [];
   let rows: { day: string; c: number }[];
-  if (authorId) rows = db().prepare(`SELECT day,SUM(count) c FROM download_stats WHERE mod_id IN (SELECT id FROM mods WHERE author_id=?) AND day>=date('now',?) GROUP BY day`).all(authorId, `-${days - 1} day`) as typeof rows;
-  else rows = db().prepare(`SELECT day,SUM(count) c FROM download_stats WHERE mod_id IN (${(modIds as number[]).map(() => "?").join(",") || "NULL"}) AND day>=date('now',?) GROUP BY day`).all(...(modIds as number[]), `-${days - 1} day`) as typeof rows;
+  if (authorId) rows = await db().prepare(`SELECT day,SUM(count) c FROM download_stats WHERE mod_id IN (SELECT id FROM mods WHERE author_id=?) AND day>=date('now',?) GROUP BY day`).all(authorId, `-${days - 1} day`) as typeof rows;
+  else rows = await db().prepare(`SELECT day,SUM(count) c FROM download_stats WHERE mod_id IN (${(modIds as number[]).map(() => "?").join(",") || "NULL"}) AND day>=date('now',?) GROUP BY day`).all(...(modIds as number[]), `-${days - 1} day`) as typeof rows;
   const map = new Map(rows.map((r) => [r.day, r.c]));
   for (let i = days - 1; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); out.push({ day: d, count: map.get(d) ?? 0 }); }
   return out;
 }
 
-export function userState(userId: number | undefined, modId: number) {
+export async function userState(userId: number | undefined, modId: number) {
   if (!userId) return { following: false, favorited: false, rating: 0 };
   const d = db();
   return {
-    following: !!d.prepare("SELECT 1 FROM follows WHERE user_id=? AND mod_id=?").get(userId, modId),
-    favorited: !!d.prepare("SELECT 1 FROM favorites WHERE user_id=? AND mod_id=?").get(userId, modId),
-    rating: (d.prepare("SELECT stars FROM ratings WHERE user_id=? AND mod_id=?").get(userId, modId) as { stars: number } | undefined)?.stars ?? 0,
+    following: !!(await d.prepare("SELECT 1 FROM follows WHERE user_id=? AND mod_id=?").get(userId, modId)),
+    favorited: !!(await d.prepare("SELECT 1 FROM favorites WHERE user_id=? AND mod_id=?").get(userId, modId)),
+    rating: (await d.prepare("SELECT stars FROM ratings WHERE user_id=? AND mod_id=?").get(userId, modId) as { stars: number } | undefined)?.stars ?? 0,
   };
 }
 
 export function slugify(s: string) { return s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "mod"; }
-export function uniqueSlug(name: string) {
+export async function uniqueSlug(name: string) {
   const base = slugify(name); let s = base, i = 2;
-  while (db().prepare("SELECT 1 FROM mods WHERE slug=?").get(s)) s = `${base}-${i++}`;
+  while (await db().prepare("SELECT 1 FROM mods WHERE slug=?").get(s)) s = `${base}-${i++}`;
   return s;
 }
 
 export type DepRow = { slug: string; name: string; kind: "required" | "optional"; game: string };
-export const depsOf = (modId: number) => db().prepare(`SELECT m.slug,m.name,d.kind,g.name AS game FROM mod_deps d JOIN mods m ON m.id=d.dep_id JOIN games g ON g.slug=m.game_slug WHERE d.mod_id=? AND m.status='approved' ORDER BY d.kind DESC, m.name`).all(modId) as DepRow[];
-export const galleryOf = (modId: number) => (db().prepare("SELECT id,file FROM mod_images WHERE mod_id=? ORDER BY id").all(modId) as { id: number; file: string }[]).map((r) => ({ id: r.id, url: `/api/v1/gallery/${r.file}` }));
+export const depsOf = async (modId: number) => await db().prepare(`SELECT m.slug,m.name,d.kind,g.name AS game FROM mod_deps d JOIN mods m ON m.id=d.dep_id JOIN games g ON g.slug=m.game_slug WHERE d.mod_id=? AND m.status='approved' ORDER BY d.kind DESC, m.name`).all(modId) as DepRow[];
+export const galleryOf = async (modId: number) => ((await db().prepare("SELECT id,file FROM mod_images WHERE mod_id=? ORDER BY id").all(modId)) as { id: number; file: string }[]).map((r) => ({ id: r.id, url: `/api/v1/gallery/${r.file}` }));

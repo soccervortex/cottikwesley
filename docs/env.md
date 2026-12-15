@@ -1,0 +1,35 @@
+# Environment variables
+
+Names only. Never commit values. Set them in the StrataHost panel for the `modplatform` server.
+
+## Required
+- `DATABASE_URL` (already set by the owner, points to `modplatform-db`)
+- `NEXT_PUBLIC_SITE_URL`
+- `ADMIN_USERNAMES`
+
+## Recommended
+- `DATA_DIR` (persistent folder for uploaded files, see `docs/persistence.md`)
+- `MAIL_FROM` and `RESEND_API_KEY` (or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`)
+- `CONTACT_EMAIL`
+
+## Optional
+- `API_TOKEN` (legacy bearer API, disabled in production when unset)
+- `CLAMAV_HOST`, `CLAMAV_REQUIRED`
+- `GITHUB_WEBHOOK_SECRET`
+- `MIN_PAYOUT_CENTS`
+- `INSECURE_COOKIES` (only for plain http)
+- `IMG_CONC` (only used by the import scripts)
+
+## Payments (the owner's own keys, keep unset until he provides them)
+- `STRIPE_SECRET_KEY`
+- `STRIPE_PRICE_PLUS`
+- `STRIPE_WEBHOOK_SECRET`
+
+## Set by the platform, do not set
+- `NODE_ENV`, `NEXT_PHASE`, `NEXT_RUNTIME`
+
+## What the owner still has to set in StrataHost
+1. `ADMIN_USERNAMES` (a username to register first) and `NEXT_PUBLIC_SITE_URL` if not set yet.
+2. A mail provider (`RESEND_API_KEY` or SMTP) so confirmation and reset mails go out.
+3. `DATA_DIR` pointing to persistent storage if creators should be able to upload files.
+4. The three Stripe variables only when payments are switched on.

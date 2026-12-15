@@ -11,12 +11,12 @@ import { fmt } from "@/lib/ui";
 export const metadata: Metadata = { title: "Creator dashboard", robots: { index: false } };
 export const dynamic = "force-dynamic";
 const badge: Record<string, string> = { approved: "text-dl2", pending: "text-amber-300", rejected: "text-red-300" };
-export default function Dashboard() {
-  const u = getUser(); if (!u) redirect("/login?next=/dashboard");
-  const all = [...searchMods({ author: u.id, status: "approved", per: 100 }).rows, ...searchMods({ author: u.id, status: "pending", per: 100 }).rows, ...searchMods({ author: u.id, status: "rejected", per: 100 }).rows];
-  const days = dailyDownloads([], 30, u.id), month = days.reduce((a, d) => a + d.count, 0);
-  const followers = (db().prepare("SELECT COUNT(*) c FROM creator_follows WHERE creator_id=?").get(u.id) as { c: number }).c;
-  const payouts = db().prepare("SELECT * FROM payouts WHERE creator_id=? ORDER BY id DESC LIMIT 12").all(u.id) as { id: number; period: string; cents: number; status: string }[];
+export default async function Dashboard() {
+  const u = await getUser(); if (!u) redirect("/login?next=/dashboard");
+  const all = [...(await searchMods({ author: u.id, status: "approved", per: 100 })).rows, ...(await searchMods({ author: u.id, status: "pending", per: 100 })).rows, ...(await searchMods({ author: u.id, status: "rejected", per: 100 })).rows];
+  const days = await dailyDownloads([], 30, u.id), month = days.reduce((a, d) => a + d.count, 0);
+  const followers = (await db().prepare("SELECT COUNT(*) c FROM creator_follows WHERE creator_id=?").get(u.id) as { c: number }).c;
+  const payouts = await db().prepare("SELECT * FROM payouts WHERE creator_id=? ORDER BY id DESC LIMIT 12").all(u.id) as { id: number; period: string; cents: number; status: string }[];
   const total = all.reduce((a, m) => a + m.downloads, 0), est = splitRevenue(Math.round(month * 2.5), month);
   return (<div className="wrap py-10"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="eyebrow">Creator dashboard</p><h1 className="mt-1 text-3xl">Hi, {u.username}</h1></div><Link href="/upload" className="btn">Upload a mod</Link></div>
     <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Downloads, 30 days" value={fmt(month)} /><Stat label="Downloads, total" value={fmt(total)} /><Stat label="Mods" value={String(all.length)} /><Stat label="Followers" value={String(followers)} /></div>

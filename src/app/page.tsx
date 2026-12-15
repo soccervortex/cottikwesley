@@ -7,8 +7,8 @@ import { Arrow } from "@/components/Icons";
 import { creators, listGames, searchMods, siteStats } from "@/lib/queries";
 import { fmt } from "@/lib/ui";
 export const dynamic = "force-dynamic";
-export default function Home() {
-  const s = siteStats(), games = listGames(), trending = searchMods({ sort: "trending", per: 8 }).rows, fresh = searchMods({ sort: "updated", per: 4 }).rows, top = creators(4);
+export default async function Home() {
+  const [s, games, tr, fr, top] = await Promise.all([siteStats(), listGames(), searchMods({ sort: "trending", per: 8 }), searchMods({ sort: "updated", per: 4 }), creators(4)]), trending = tr.rows, fresh = fr.rows;
   return (<div className="wrap">
     <section className="grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr]"><div><p className="eyebrow">Mods for the games you love</p>
       <h1 className="mt-3 max-w-3xl text-4xl sm:text-6xl" style={{ letterSpacing: "-0.04em" }}>Find the mod. Install it. Keep playing.</h1>

@@ -8,7 +8,7 @@ import { mailEnabled } from "@/lib/mail";
 import { getUser } from "@/lib/auth";
 export const metadata: Metadata = { title: "Settings", robots: { index: false } };
 export const dynamic = "force-dynamic";
-export default function Settings() {
-  const u = getUser(); if (!u) redirect("/login?next=/settings");
+export default async function Settings() {
+  const u = await getUser(); if (!u) redirect("/login?next=/settings");
   return (<div className="wrap py-10"><div className="mx-auto max-w-xl"><h1 className="text-3xl">Settings</h1><p className="mb-6 mt-2 text-sm text-muted">Signed in as {u.username} ({u.email}). Plan: {u.plan}.</p>{u.email_verified ? null : <p role="status" className="mb-6 rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">Your email is not confirmed yet. {mailEnabled() ? <ResendVerification /> : "Email sending is not set up on this server."}</p>}<SettingsForm bio={u.bio} /><PayoutCard enabled={connectEnabled()} /></div></div>);
 }

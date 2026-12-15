@@ -23,13 +23,13 @@ export async function POST(req: NextRequest) {
   const email = o.customer_email || o.customer_details?.email;
   const d = db();
   if (ev.type === "checkout.session.completed" && email) {
-    const u = d.prepare("SELECT id FROM users WHERE email=?").get(email) as { id: number } | undefined;
-    if (u) { d.prepare("UPDATE users SET plan='plus' WHERE id=?").run(u.id); d.prepare("INSERT INTO subscriptions(user_id,status,stripe_customer,stripe_subscription) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET status=excluded.status,stripe_customer=excluded.stripe_customer,stripe_subscription=excluded.stripe_subscription,updated_at=datetime('now')").run(u.id, "active", o.customer ?? null, o.subscription ?? null); }
+    const u = await d.prepare("SELECT id FROM users WHERE email=?").get(email) as { id: number } | undefined;
+    if (u) { await d.prepare("UPDATE users SET plan='plus' WHERE id=?").run(u.id); await d.prepare("INSERT INTO subscriptions(user_id,status,stripe_customer,stripe_subscription) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET status=excluded.status,stripe_customer=excluded.stripe_customer,stripe_subscription=excluded.stripe_subscription,updated_at=datetime('now')").run(u.id, "active", o.customer ?? null, o.subscription ?? null); }
   } else if (ev.type === "account.updated") {
-    markAccountUpdated(o);
+    await markAccountUpdated(o);
   } else if (ev.type === "customer.subscription.deleted" && o.customer) {
-    const s = d.prepare("SELECT user_id FROM subscriptions WHERE stripe_customer=?").get(o.customer) as { user_id: number } | undefined;
-    if (s) { d.prepare("UPDATE users SET plan='free' WHERE id=?").run(s.user_id); d.prepare("UPDATE subscriptions SET status='canceled' WHERE user_id=?").run(s.user_id); }
+    const s = await d.prepare("SELECT user_id FROM subscriptions WHERE stripe_customer=?").get(o.customer) as { user_id: number } | undefined;
+    if (s) { await d.prepare("UPDATE users SET plan='free' WHERE id=?").run(s.user_id); await d.prepare("UPDATE subscriptions SET status='canceled' WHERE user_id=?").run(s.user_id); }
   }
   return json({ received: ev.type ?? null });
 }

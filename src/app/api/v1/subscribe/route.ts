@@ -4,7 +4,7 @@ import { userFromReq } from "@/lib/auth";
 import { createCheckout } from "@/lib/stripe";
 /** Starts a Plus checkout for the logged in user. Returns 501 until Stripe keys are configured. */
 export async function POST(req: NextRequest) {
-  const u = userFromReq(req); if (!u) return fail("Log in first", 401);
+  const u = await userFromReq(req); if (!u) return fail("Log in first", 401);
   const r = await createCheckout(u.email, req.nextUrl.origin);
   if (!r.configured) return fail("Payments are not enabled yet", 501);
   return r.url ? json(r) : fail(r.error || "Checkout failed", 502);

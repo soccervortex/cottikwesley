@@ -6,6 +6,6 @@ export async function POST(req: NextRequest) {
   if (!authed(req)) return unauthorized();
   const { done = [] } = await req.json().catch(() => ({}));
   const up = db().prepare("UPDATE legacy_jobs SET state='done' WHERE id=?");
-  for (const id of Array.isArray(done) ? done : []) up.run(String(id));
-  return json({ pending: db().prepare("SELECT * FROM legacy_jobs WHERE state='pending'").all() });
+  for (const id of Array.isArray(done) ? done : []) await up.run(String(id));
+  return json({ pending: await db().prepare("SELECT * FROM legacy_jobs WHERE state='pending'").all() });
 }
