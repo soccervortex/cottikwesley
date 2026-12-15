@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { Database } from "./sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { loadCatalog } from "./catalog";
@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS legacy_jobs(id TEXT PRIMARY KEY, slug TEXT NOT NULL, 
 `;
 
 /** Additive migrations for databases created before the real catalog existed. */
-function migrate(d: Database.Database) {
+function migrate(d: Database) {
   const add = (table: string, col: string, def: string) => { const cols = d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]; if (!cols.some((c) => c.name === col)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); };
   for (const [c, def] of [["icon", "TEXT"], ["banner", "TEXT"], ["credit", "TEXT NOT NULL DEFAULT ''"], ["official_url", "TEXT NOT NULL DEFAULT ''"]]) add("games", c, def);
   for (const [c, def] of [["icon_url", "TEXT"], ["gallery", "TEXT NOT NULL DEFAULT '[]'"], ["tags", "TEXT NOT NULL DEFAULT '[]'"], ["origin", "TEXT"], ["origin_id", "TEXT"], ["origin_url", "TEXT NOT NULL DEFAULT ''"], ["origin_author", "TEXT NOT NULL DEFAULT ''"], ["origin_author_url", "TEXT NOT NULL DEFAULT ''"], ["origin_downloads", "INTEGER NOT NULL DEFAULT 0"], ["origin_followers", "INTEGER NOT NULL DEFAULT 0"]]) add("mods", c, def);
@@ -74,10 +74,10 @@ function migrate(d: Database.Database) {
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS mods_origin ON mods(origin, origin_id) WHERE origin IS NOT NULL; CREATE UNIQUE INDEX IF NOT EXISTS users_ext ON users(external_key) WHERE external_key IS NOT NULL;");
 }
 
-type G = { __db?: Database.Database };
+type G = { __db?: Database };
 const g = globalThis as unknown as G;
 
-function open(): Database.Database {
+function open(): Database {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.mkdirSync(FILES_DIR, { recursive: true });
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -91,4 +91,4 @@ function open(): Database.Database {
   return d;
 }
 
-export const db = (): Database.Database => (g.__db ??= open());
+export const db = (): Database => (g.__db ??= open());

@@ -1,6 +1,6 @@
 # ModPlatform
 
-A game mod platform: accounts, uploads with versions and loaders, server side search, downloads with real counters, follows, comments, ratings, reports, a creator dashboard, moderation, and a Plus plan (payments prepared, off until Stripe keys are set). Next.js 14, Tailwind, SQLite (better-sqlite3).
+A game mod platform: accounts, uploads with versions and loaders, server side search, downloads with real counters, follows, comments, ratings, reports, a creator dashboard, moderation, and a Plus plan (payments prepared, off until Stripe keys are set). Next.js 14, Tailwind, SQLite (built-in node:sqlite).
 
 ## Run
 ```
@@ -10,7 +10,7 @@ npm run import         # optional: refetch real mods and images from the sources
 npm run import:load    # load data/catalog.json into the database (also happens automatically on first start)
 npm run build && npm start
 ```
-Requires Node 18.18+ (tested on Node 24). `better-sqlite3` ships prebuilt binaries for common platforms.
+Requires Node 22.13+ (uses the built-in `node:sqlite`, so no native build or Python is needed).
 
 ## Real catalog
 `data/catalog.json` and `public/media` are committed, so a fresh deploy starts with 10 real games and about 250 real mods. The database loads the catalog on start and reloads it when the file changes (sample content from older versions is removed, accounts and site-side counters are kept).

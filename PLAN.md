@@ -3,7 +3,7 @@
 Built from RESEARCH.md. Order of work and what was done is listed per item.
 
 ## Features (in build order)
-1. SQLite database (better-sqlite3, plain SQL schema in `src/lib/db.ts`), path via `DATA_DIR` (default `./.data`). Replaces the in-memory sample store.
+1. SQLite database (built-in node:sqlite, plain SQL schema in `src/lib/db.ts`), path via `DATA_DIR` (default `./.data`). Replaces the in-memory sample store.
 2. Accounts: register, login, logout, scrypt password hashes, hashed session tokens in a cookie, rate limits, Origin check for cookie-authed writes.
 3. Catalog: games (loaders, versions), mods, versions (channel, game versions, loaders, changelog, sha256, scan result), icons.
 4. Upload: chunked upload (existing `/api/v1/upload` protocol kept), malware scan hook, then create mod and version. First mod is reviewed, later mods of the same creator go live directly.

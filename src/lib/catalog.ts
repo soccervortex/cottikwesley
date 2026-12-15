@@ -1,4 +1,4 @@
-import type Database from "better-sqlite3";
+import type { Database } from "./sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -11,7 +11,7 @@ const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0
 const ts = (iso: string) => (iso || new Date().toISOString()).replace("T", " ").slice(0, 19);
 
 /** Load data/catalog.json (written by scripts/import) into the database. Idempotent: rerunning updates source fields and keeps download counts earned on this site. */
-export function loadCatalog(d: Database.Database, force = false): { games: number; mods: number } | null {
+export function loadCatalog(d: Database, force = false): { games: number; mods: number } | null {
   const file = path.join(process.cwd(), "data", "catalog.json");
   if (!fs.existsSync(file)) return null;
   const done = d.prepare("PRAGMA user_version").get() as { user_version: number };
