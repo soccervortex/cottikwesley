@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import React from "react";
 export function Empty({ title, text, href, cta }: { title: string; text: string; href?: string; cta?: string }) {
   return (<div className="panel p-10 text-center"><h3 className="text-lg">{title}</h3><p className="mx-auto mt-2 max-w-md text-sm text-muted">{text}</p>{href ? <Link href={href} className="btn mt-5">{cta}</Link> : null}</div>);
@@ -10,7 +11,7 @@ export function Pager({ page, pages, params, base }: { page: number; pages: numb
 }
 /** Small markdown subset: ## headings, - lists, **bold**, `code`, paragraphs. No raw HTML is ever rendered. */
 export function Prose({ text }: { text: string }) {
-  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((p, i) => p.startsWith("**") ? <strong key={i} className="text-ink">{p.slice(2, -2)}</strong> : p.startsWith("`") ? <code key={i} className="rounded bg-s3 px-1 text-[13px]">{p.slice(1, -1)}</code> : p);
+  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/).map((p, i) => { const l = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(p); return l ? <a key={i} href={l[2]} target="_blank" rel="noopener noreferrer nofollow" className="text-accent2 underline">{l[1]}</a> : p; }).map((p, i) => typeof p !== "string" ? p : p.startsWith("**") ? <strong key={i} className="text-ink">{p.slice(2, -2)}</strong> : p.startsWith("`") ? <code key={i} className="rounded bg-s3 px-1 text-[13px]">{p.slice(1, -1)}</code> : p);
   const out: React.ReactNode[] = []; let list: string[] = [];
   const flush = () => { if (list.length) { out.push(<ul key={out.length} className="my-3 list-disc space-y-1 pl-5">{list.map((l, i) => <li key={i}>{inline(l)}</li>)}</ul>); list = []; } };
   for (const line of text.split("\n")) {
@@ -32,4 +33,4 @@ export function Bars({ data, label }: { data: { day: string; count: number }[]; 
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="panel p-4"><p className="text-xs uppercase tracking-[.08em] text-muted">{label}</p><p className="mt-1 text-2xl font-semibold text-ink tnum">{value}</p>{hint ? <p className="mt-0.5 text-xs text-dim">{hint}</p> : null}</div>;
 }
-export const Avatar = ({ name, hue, size = 40 }: { name: string; hue: number; size?: number }) => <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-white" style={{ width: size, height: size, background: `hsl(${hue} 45% 32%)`, fontSize: size / 2.4 }}>{name[0]?.toUpperCase()}</span>;
+export const Avatar = ({ name, hue, size = 40, src }: { name: string; hue: number; size?: number; src?: string | null }) => src ? <Image src={src} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} /> : <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-white" style={{ width: size, height: size, background: `hsl(${hue} 45% 32%)`, fontSize: size / 2.4 }}>{name[0]?.toUpperCase()}</span>;

@@ -4,7 +4,6 @@ import { fail, json, actor } from "@/lib/api";
 import { clientIp } from "@/lib/auth";
 import { modBySlug, versionsOf } from "@/lib/queries";
 import { recordDownload } from "@/lib/mods";
-import { makeZip } from "@/lib/zip";
 export const dynamic = "force-dynamic";
 /** GET ?slug=&version= (version optional, defaults to latest release). */
 export function GET(req: NextRequest) {
@@ -23,6 +22,6 @@ export function GET(req: NextRequest) {
     const buf = fs.readFileSync(v.file_path);
     return new Response(new Uint8Array(buf), { headers: { ...headers, "Content-Type": "application/octet-stream", "Content-Length": String(buf.length), ...(v.sha256 ? { "X-Checksum-Sha256": v.sha256 } : {}) } });
   }
-  const zip = makeZip({ "README.txt": `${m.name} ${v.version} for ${m.game}\n\nThis is a sample file from the ModPlatform seed data. It contains no game code.\n` });
-  return new Response(new Uint8Array(zip), { headers: { ...headers, "Content-Type": "application/zip", "Content-Length": String(zip.length) } });
+  if (v.external_url) return new Response(null, { status: 302, headers: { Location: v.external_url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  return fail("This version has no file", 404);
 }

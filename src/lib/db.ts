@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
+import { loadCatalog } from "./catalog";
 
 /** All persistent data (database and uploaded files) lives under DATA_DIR. Default: ./.data */
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), ".data"));
@@ -8,15 +9,6 @@ export const FILES_DIR = path.join(DATA_DIR, "files");
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
 export const CATEGORIES = ["Gameplay", "Graphics", "Audio", "Utility", "Content", "Library"] as const;
-
-type GameSeed = { slug: string; name: string; tagline: string; genre: string; hue: number; loaders: string[]; versions: string[] };
-export const GAME_CATALOG: GameSeed[] = [
-  { slug: "voxelcraft", name: "Voxelcraft", tagline: "Build, mine and survive in an endless block world.", genre: "Sandbox", hue: 150, loaders: ["Anvil", "Loom", "Vanilla"], versions: ["1.21", "1.20.4", "1.19.2", "1.18.2"] },
-  { slug: "starforge", name: "Starforge", tagline: "Command fleets and forge stations across the outer rim.", genre: "Space strategy", hue: 215, loaders: ["Native", "Loom"], versions: ["4.2", "4.1", "3.9"] },
-  { slug: "ironveil", name: "Ironveil", tagline: "A grim fantasy RPG of broken crowns and old oaths.", genre: "Action RPG", hue: 12, loaders: ["Native", "Anvil"], versions: ["2.5", "2.4", "2.0"] },
-  { slug: "driftline", name: "Driftline", tagline: "Arcade racing with tuned cars and mountain passes.", genre: "Racing", hue: 285, loaders: ["Native"], versions: ["1.8", "1.7", "1.5"] },
-  { slug: "tidehaven", name: "Tidehaven", tagline: "Farm, fish and build a harbor town with friends.", genre: "Life sim", hue: 188, loaders: ["Loom", "Native"], versions: ["3.1", "3.0", "2.8"] },
-];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
@@ -72,6 +64,16 @@ CREATE TABLE IF NOT EXISTS waitlist(email TEXT PRIMARY KEY COLLATE NOCASE, creat
 CREATE TABLE IF NOT EXISTS legacy_jobs(id TEXT PRIMARY KEY, slug TEXT NOT NULL, device TEXT NOT NULL, action TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending');
 `;
 
+/** Additive migrations for databases created before the real catalog existed. */
+function migrate(d: Database.Database) {
+  const add = (table: string, col: string, def: string) => { const cols = d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]; if (!cols.some((c) => c.name === col)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); };
+  for (const [c, def] of [["icon", "TEXT"], ["banner", "TEXT"], ["credit", "TEXT NOT NULL DEFAULT ''"], ["official_url", "TEXT NOT NULL DEFAULT ''"]]) add("games", c, def);
+  for (const [c, def] of [["icon_url", "TEXT"], ["gallery", "TEXT NOT NULL DEFAULT '[]'"], ["tags", "TEXT NOT NULL DEFAULT '[]'"], ["origin", "TEXT"], ["origin_id", "TEXT"], ["origin_url", "TEXT NOT NULL DEFAULT ''"], ["origin_author", "TEXT NOT NULL DEFAULT ''"], ["origin_author_url", "TEXT NOT NULL DEFAULT ''"], ["origin_downloads", "INTEGER NOT NULL DEFAULT 0"], ["origin_followers", "INTEGER NOT NULL DEFAULT 0"]]) add("mods", c, def);
+  for (const [c, def] of [["external_url", "TEXT"], ["source_downloads", "INTEGER NOT NULL DEFAULT 0"]]) add("versions", c, def);
+  for (const [c, def] of [["avatar_url", "TEXT"], ["external_url", "TEXT NOT NULL DEFAULT ''"], ["external_key", "TEXT"], ["imported", "INTEGER NOT NULL DEFAULT 0"]]) add("users", c, def);
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS mods_origin ON mods(origin, origin_id) WHERE origin IS NOT NULL; CREATE UNIQUE INDEX IF NOT EXISTS users_ext ON users(external_key) WHERE external_key IS NOT NULL;");
+}
+
 type G = { __db?: Database.Database };
 const g = globalThis as unknown as G;
 
@@ -84,8 +86,8 @@ function open(): Database.Database {
   d.pragma("foreign_keys = ON");
   d.pragma("busy_timeout = 5000");
   d.exec(SCHEMA);
-  const ins = d.prepare("INSERT OR IGNORE INTO games(slug,name,tagline,genre,hue,loaders,versions) VALUES(?,?,?,?,?,?,?)");
-  for (const x of GAME_CATALOG) ins.run(x.slug, x.name, x.tagline, x.genre, x.hue, JSON.stringify(x.loaders), JSON.stringify(x.versions));
+  migrate(d);
+  loadCatalog(d);
   return d;
 }
 

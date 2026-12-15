@@ -4,8 +4,9 @@ import { call } from "./api-client";
 export function PlusCheckout({ enabled, loggedIn, isPlus }: { enabled: boolean; loggedIn: boolean; isPlus: boolean }) {
   const [msg, setMsg] = useState("");
   if (isPlus) return <p className="rounded-md border border-dl/40 bg-dl/10 p-3 text-sm text-dl2">You are a Plus member. Thank you for supporting creators.</p>;
-  return (<div><button className="btn w-full" disabled={!enabled} onClick={async () => { if (!loggedIn) return (location.href = "/login?next=/premium"); const r = await call("/api/v1/subscribe"); if (r.ok && r.data.url) location.href = r.data.url; else setMsg(r.data.error || "Failed"); }}>{enabled ? "Get Plus" : "Plus launches soon"}</button>
-    {!enabled ? <p className="mt-2 text-xs text-muted">Payments are switched off until the payment keys are configured.</p> : null}<p role="alert" className="mt-2 text-xs text-red-300">{msg}</p></div>);
+  if (!enabled) return <p className="rounded-md border border-line bg-s2 p-3 text-sm text-muted">Plus is not open yet, so there is nothing to buy today. Leave your email below and we will tell you the day it opens.</p>;
+  return (<div><button className="btn w-full" onClick={async () => { if (!loggedIn) return (location.href = "/login?next=/premium"); const r = await call("/api/v1/subscribe"); if (r.ok && r.data.url) location.href = r.data.url; else setMsg(r.data.error || "Failed"); }}>Get Plus</button>
+    <p role="alert" className="mt-2 text-xs text-red-300">{msg}</p></div>);
 }
 export function Waitlist() {
   const [msg, setMsg] = useState(""); const [ok, setOk] = useState(false);

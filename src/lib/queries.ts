@@ -1,7 +1,7 @@
 import { db } from "./db";
 import type { Game, ModRow, VersionRow } from "./types";
 
-const BASE = `SELECT m.id,m.slug,m.name,m.summary,m.category,m.game_slug,g.name AS game,g.hue,u.username AS author,m.author_id,
+const BASE = `SELECT m.id,m.slug,m.name,m.summary,m.category,m.game_slug,g.name AS game,g.hue,g.icon AS game_icon,g.banner AS game_banner,u.avatar_url,m.icon_url,m.gallery,m.tags,m.origin,m.origin_url,m.origin_author,m.origin_author_url,u.username AS author,m.author_id,
  m.premium,m.status,m.is_seed,m.icon_file,m.license,m.created_at,m.updated_at,m.reject_reason,
  COALESCE((SELECT SUM(downloads) FROM versions WHERE mod_id=m.id),0) AS downloads,
  COALESCE((SELECT SUM(count) FROM download_stats WHERE mod_id=m.id AND day>=date('now','-30 day')),0) AS recent,
@@ -15,10 +15,10 @@ const BASE = `SELECT m.id,m.slug,m.name,m.summary,m.category,m.game_slug,g.name 
  (SELECT COUNT(*) FROM ratings WHERE mod_id=m.id) AS rating_count
  FROM mods m JOIN games g ON g.slug=m.game_slug JOIN users u ON u.id=m.author_id`;
 
-type Raw = Omit<ModRow, "loaders" | "game_versions"> & { loaders: string | null; game_versions: string | null };
-const fix = (r: Raw): ModRow => ({ ...r, loaders: JSON.parse(r.loaders || "[]"), game_versions: JSON.parse(r.game_versions || "[]") });
+type Raw = Omit<ModRow, "loaders" | "game_versions" | "gallery" | "tags"> & { loaders: string | null; game_versions: string | null; gallery: string | null; tags: string | null };
+const fix = (r: Raw): ModRow => ({ ...r, loaders: JSON.parse(r.loaders || "[]"), game_versions: JSON.parse(r.game_versions || "[]"), gallery: JSON.parse(r.gallery || "[]"), tags: JSON.parse(r.tags || "[]") });
 
-export type Filters = { q?: string; game?: string; category?: string; loader?: string; version?: string; sort?: string; page?: number; per?: number; author?: number; status?: string; premium?: boolean; ids?: number[] };
+export type Filters = { q?: string; game?: string; category?: string; loader?: string; version?: string; sort?: string; page?: number; per?: number; author?: number; status?: string; premium?: boolean; tag?: string; ids?: number[] };
 
 export function searchMods(f: Filters = {}): { total: number; rows: ModRow[] } {
   const w: string[] = [], p: unknown[] = [];
@@ -32,6 +32,7 @@ export function searchMods(f: Filters = {}): { total: number; rows: ModRow[] } {
   if (f.author) { w.push("m.author_id=?"); p.push(f.author); }
   if (f.premium) w.push("m.premium=1");
   if (f.ids) { if (!f.ids.length) return { total: 0, rows: [] }; w.push(`m.id IN (${f.ids.map(() => "?").join(",")})`); p.push(...f.ids); }
+  if (f.tag) { w.push("m.tags LIKE ?"); p.push(`%"${f.tag.replace(/[%_"]/g, "")}"%`); }
   if (f.loader) { w.push("EXISTS(SELECT 1 FROM versions v WHERE v.mod_id=m.id AND v.loaders LIKE ?)"); p.push(`%"${f.loader.replace(/[%_"]/g, "")}"%`); }
   if (f.version) { w.push("EXISTS(SELECT 1 FROM versions v WHERE v.mod_id=m.id AND v.game_versions LIKE ?)"); p.push(`%"${f.version.replace(/[%_"]/g, "")}"%`); }
   const where = " WHERE " + w.join(" AND ");
@@ -71,20 +72,20 @@ export const gameBySlug = (slug: string) => listGames().find((g) => g.slug === s
 export function siteStats() {
   return db().prepare(`SELECT (SELECT COUNT(*) FROM mods WHERE status='approved') AS mods,
     (SELECT COALESCE(SUM(downloads),0) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.status='approved') AS downloads,
-    (SELECT COUNT(*) FROM users WHERE is_seed=0 OR id IN (SELECT author_id FROM mods WHERE status='approved')) AS creators,
+    (SELECT COUNT(DISTINCT author_id) FROM mods WHERE status='approved') AS creators,
     (SELECT COUNT(*) FROM games) AS games`).get() as { mods: number; downloads: number; creators: number; games: number };
 }
 
-export type Creator = { id: number; username: string; bio: string; hue: number; created_at: string; mods: number; downloads: number; followers: number; is_seed: number };
+export type Creator = { avatar_url: string | null; external_url: string; id: number; username: string; bio: string; hue: number; created_at: string; mods: number; downloads: number; followers: number; is_seed: number };
 export function creators(limit = 50): Creator[] {
-  return db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,
+  return db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,u.avatar_url,u.external_url,
    (SELECT COUNT(*) FROM mods WHERE author_id=u.id AND status='approved') AS mods,
    COALESCE((SELECT SUM(v.downloads) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.author_id=u.id AND m.status='approved'),0) AS downloads,
    (SELECT COUNT(*) FROM creator_follows WHERE creator_id=u.id) AS followers
    FROM users u WHERE EXISTS(SELECT 1 FROM mods WHERE author_id=u.id AND status='approved') ORDER BY downloads DESC LIMIT ?`).all(limit) as Creator[];
 }
 export function creatorByName(name: string): Creator | null {
-  return (db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,
+  return (db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,u.avatar_url,u.external_url,
    (SELECT COUNT(*) FROM mods WHERE author_id=u.id AND status='approved') AS mods,
    COALESCE((SELECT SUM(v.downloads) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.author_id=u.id AND m.status='approved'),0) AS downloads,
    (SELECT COUNT(*) FROM creator_follows WHERE creator_id=u.id) AS followers FROM users u WHERE u.username=?`).get(name) as Creator | undefined) ?? null;

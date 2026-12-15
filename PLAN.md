@@ -14,7 +14,7 @@ Built from RESEARCH.md. Order of work and what was done is listed per item.
 9. Moderation: queue page for staff, report handling, legacy token API still works.
 10. Premium: Plus plan page, payout explanation and calculator, Stripe Checkout and webhook code, all disabled until `STRIPE_*` keys exist; waitlist form meanwhile.
 11. SEO and a11y: metadata per page, OpenGraph, sitemap, robots, JSON-LD on mods, skip link, labels, focus states, 404 for unknown content.
-12. Seed script with clearly marked sample games content (`npm run seed`).
+12. Real catalog importer (`npm run import`): Modrinth, GitHub, uMod and Steam Workshop data with local images.
 
 ## Data model
 users, sessions, games, mods, versions, download_stats, dl_seen, follows, favorites, creator_follows, ratings, comments, reports, uploads, subscriptions, payouts, waitlist, legacy_jobs (mobile queue). See `SCHEMA` in `src/lib/db.ts`.

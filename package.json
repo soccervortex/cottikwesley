@@ -7,13 +7,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "seed": "tsx scripts/seed.ts"
+    "import": "tsx scripts/import/index.ts",
+    "import:load": "tsx scripts/import/load.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "next": "^14.2.15",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

@@ -18,8 +18,8 @@ export default function Creator({ params }: { params: { name: string } }) {
   if (!c) notFound();
   const mods = searchMods({ author: c.id, sort: "downloads", per: 48 }).rows;
   const following = !!u && !!db().prepare("SELECT 1 FROM creator_follows WHERE user_id=? AND creator_id=?").get(u.id, c.id);
-  return (<div className="wrap py-10"><div className="flex flex-wrap items-center gap-5"><Avatar name={c.username} hue={c.hue} size={72} /><div className="min-w-0 flex-1"><h1 className="text-3xl">{c.username}</h1><p className="mt-1 max-w-xl text-muted">{c.bio || "No bio yet."}</p>
-    <p className="mt-2 text-sm text-dim tnum">Joined {dateOf(c.created_at)} · {c.mods} mods · {fmt(c.downloads)} downloads{c.is_seed ? " · Sample profile" : ""}</p></div>
+  return (<div className="wrap py-10"><div className="flex flex-wrap items-center gap-5"><Avatar name={c.username} hue={c.hue} size={72} src={c.avatar_url} /><div className="min-w-0 flex-1"><h1 className="text-3xl">{c.username}</h1><p className="mt-1 max-w-xl text-muted">{c.bio || "No bio yet."}</p>
+    <p className="mt-2 text-sm text-dim tnum">Joined {dateOf(c.created_at)} · {c.mods} mods · {fmt(c.downloads)} downloads</p>{c.external_url ? <p className="mt-1 text-sm"><a className="text-accent2 underline" href={c.external_url} target="_blank" rel="noopener noreferrer nofollow">Original profile</a></p> : null}</div>
     {u?.id === c.id ? null : <FollowCreator name={c.username} loggedIn={!!u} following={following} count={c.followers} />}</div>
     <h2 className="h2 mb-5 mt-10">Mods</h2>{mods.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{mods.map((m) => <ModCard key={m.id} m={m} />)}</div> : <Empty title="No published mods yet" text="Mods appear here after they pass review." />}</div>);
 }

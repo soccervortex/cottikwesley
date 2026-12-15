@@ -7,7 +7,7 @@ import { publicMod } from "@/lib/present";
 export const dynamic = "force-dynamic";
 export function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
-  const { total, rows } = searchMods({ q: p.get("q") || "", game: p.get("game") || "", category: p.get("category") || "", loader: p.get("loader") || "", version: p.get("version") || "", sort: p.get("sort") || "", per: Number(p.get("limit") || 20), page: p.get("offset") ? Math.floor(Number(p.get("offset")) / Math.max(1, Number(p.get("limit") || 20))) + 1 : Number(p.get("page") || 1) });
+  const { total, rows } = searchMods({ q: p.get("q") || "", game: p.get("game") || "", category: p.get("category") || "", loader: p.get("loader") || "", version: p.get("version") || "", tag: p.get("tag") || "", sort: p.get("sort") || "", per: Number(p.get("limit") || 20), page: p.get("offset") ? Math.floor(Number(p.get("offset")) / Math.max(1, Number(p.get("limit") || 20))) + 1 : Number(p.get("page") || 1) });
   return json({ total, mods: rows.map(publicMod) });
 }
 export async function POST(req: NextRequest) {
