@@ -20,6 +20,31 @@ function removeIfExists(p: string | null) {
   if (p) try { fs.unlinkSync(p); } catch { /* already gone */ }
 }
 
+/** Steam Workshop has no HTTP file to fetch: the item only comes down through Steam itself
+ *  (steamcmd or the game client). Recognising the URL here skips a request that could only
+ *  ever return the workshop's HTML page, never the content. */
+const isSteamWorkshopPage = (url: string) => { try { return new URL(url).hostname === "steamcommunity.com"; } catch { return false; } };
+
+/** The Factorio mod portal's own page for a mod is not a download link; the real file needs a
+ *  factorio.com account's username+token appended to a release URL from its API. Optional: unset
+ *  FACTORIO_USERNAME/FACTORIO_TOKEN and these mods fall back to "download it yourself" like before. */
+async function factorioDownloadUrl(pageUrl: string, version: string): Promise<string | null> {
+  const user = process.env.FACTORIO_USERNAME, token = process.env.FACTORIO_TOKEN;
+  if (!user || !token) return null;
+  const match = /^https:\/\/mods\.factorio\.com\/mod\/([^/]+)/.exec(pageUrl);
+  if (!match) return null;
+  try {
+    const res = await fetch(`https://mods.factorio.com/api/mods/${encodeURIComponent(match[1])}/full`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { releases?: { version: string; download_url: string }[] };
+    const release = data.releases?.find((r) => r.version === version) ?? data.releases?.at(-1);
+    if (!release) return null;
+    return `https://mods.factorio.com${release.download_url}?username=${encodeURIComponent(user)}&token=${encodeURIComponent(token)}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Deletes expired mirrored copies. Cheap, so it is run opportunistically rather than on a timer. */
 export async function sweepExpiredMirrors() {
   const now = Date.now();
@@ -38,11 +63,19 @@ export async function ensureMirrored(v: VersionRow): Promise<Mirrored | null> {
   if (v.mirror_path && v.mirror_expires_at > Date.now() && fs.existsSync(v.mirror_path)) {
     return { path: v.mirror_path, sha256: v.mirror_sha256, size: v.mirror_size };
   }
+  if (isSteamWorkshopPage(v.external_url)) return null;
+
+  let fetchUrl = v.external_url;
+  if (fetchUrl.startsWith("https://mods.factorio.com/mod/")) {
+    const resolved = await factorioDownloadUrl(fetchUrl, v.version);
+    if (!resolved) return null;
+    fetchUrl = resolved;
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(v.external_url, { signal: controller.signal, headers: { "User-Agent": "modplatform-mirror/1.0" } });
+    const res = await fetch(fetchUrl, { signal: controller.signal, headers: { "User-Agent": "modplatform-mirror/1.0" } });
     if (!res.ok || !res.body) return null;
     const declared = Number(res.headers.get("content-length") || "0");
     if (declared > MAX_BYTES) return null;

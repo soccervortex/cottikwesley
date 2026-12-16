@@ -19,6 +19,7 @@ Names only. Never commit values. Set them in the StrataHost panel for the `modpl
 - `MIN_PAYOUT_CENTS`
 - `INSECURE_COOKIES` (only for plain http)
 - `IMG_CONC` (only used by the import scripts)
+- `FACTORIO_USERNAME`, `FACTORIO_TOKEN` (a free factorio.com account's own API credentials, from its profile page; lets the companion install mods from the Factorio mod portal. Unset: those mods fall back to "download it yourself")
 
 ## Payments (the owner's own keys, keep unset until he provides them)
 - `STRIPE_SECRET_KEY`
