@@ -10,7 +10,7 @@ export default function Companion() {
   return (<div className="wrap max-w-3xl py-10"><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ld) }} />
     <h1 className="text-3xl sm:text-4xl">ModPlatform companion for PC</h1>
     <p className="mt-3 text-soft">Found a mod on your phone? Tap <b>Send to my PC</b>. When your PC is on and the companion runs, the mod is downloaded, checked and placed in the right game folder. No copying, no forgetting.</p>
-    <div className="mt-6 flex flex-wrap gap-3"><a className="btn-dl" href="/companion/download" download>Download companion for Windows (.exe)</a><Link className="btn-ghost" href="/library">Open my queue and create a token</Link></div>
+    <div className="mt-6 flex flex-wrap gap-3"><a className="btn-dl" href="/companion/download?platform=windows" download>Download for Windows (.exe)</a><a className="btn-ghost" href="/companion/download?platform=linux" download>Download for Linux (x64)</a><Link className="btn-ghost" href="/library">Open my queue and create a token</Link></div>
     <h2 className="h2 mb-3 mt-10">Set up in 4 steps</h2>
     <ol className="list-decimal space-y-3 pl-5 text-soft"><li>Open your <Link className="text-accent2 underline" href="/library">library page</Link>, create a desktop device and copy the token once.</li>
       <li>Download <code className="rounded bg-s3 px-1.5 py-0.5 text-sm">modplatform-companion.exe</code> and start it. Paste the token when asked.</li>

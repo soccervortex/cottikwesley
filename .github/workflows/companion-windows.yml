@@ -27,3 +27,16 @@ jobs:
         with:
           name: modplatform-companion-windows-x64
           path: dist/
+      - name: Build Linux companion
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - name: Package Linux companion
+        shell: bash
+        run: |
+          cargo build --manifest-path companion-rs/Cargo.toml --release --target x86_64-unknown-linux-gnu
+          cp companion-rs/target/x86_64-unknown-linux-gnu/release/modplatform-companion dist/modplatform-companion-linux-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modplatform-companion-linux-x64
+          path: dist/modplatform-companion-linux-x64
