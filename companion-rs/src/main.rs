@@ -258,7 +258,7 @@ struct SearchResponse { results: Vec<CatalogMod>, total: i64 }
 #[derive(Debug, Clone)]
 struct DetectedGame { name: String, slug: String, path: String, kind: String, ready: bool }
 
-enum WorkerResult { Search(Result<SearchResponse, String>), Queue(bool), Scan(Vec<DetectedGame>) }
+enum WorkerResult { Search(Result<SearchResponse, String>), Queue(bool), Scan(Vec<DetectedGame>), Install(Result<String, String>) }
 
 struct CompanionApp {
     config: Config,
@@ -384,7 +384,20 @@ impl CompanionApp {
             });
         }
     }
-    fn mod_detail(&mut self, ui: &mut egui::Ui, m: &CatalogMod) { if ui.button("← Back to results").clicked() { self.selected = None; return; } ui.add_space(10.0); ui.label(RichText::new(&m.name).size(30.0).strong()); ui.label(RichText::new(format!("{}  ·  by {}", m.game, m.author)).color(Color32::from_rgb(143,149,169))); ui.add_space(12.0); ui.label(&m.summary); ui.add_space(16.0); ui.horizontal(|ui| { if ui.button(RichText::new("Install mod").strong()).clicked() { self.status = format!("Queued {} for installation", m.name); self.activity.push(format!("Queued {}", m.name)); } if let Some(v) = &m.version { ui.label(RichText::new(format!("Latest {}", v)).small().color(Color32::from_rgb(113,225,164))); } }); }
+    fn mod_detail(&mut self, ui: &mut egui::Ui, m: &CatalogMod) {
+        if ui.button("← Back to results").clicked() { self.selected = None; return; }
+        ui.add_space(10.0); ui.label(RichText::new(&m.name).size(30.0).strong());
+        ui.label(RichText::new(format!("{}  ·  by {}", m.game, m.author)).color(Color32::from_rgb(143,149,169)));
+        ui.add_space(12.0); ui.label(&m.summary); ui.add_space(16.0);
+        ui.horizontal(|ui| {
+            if ui.button(RichText::new("Install mod").strong()).clicked() {
+                let cfg = self.config.clone(); let mod_info = m.clone(); let tx = self.tx.clone();
+                self.loading = true; self.status = format!("Downloading {}…", m.name);
+                std::thread::spawn(move || { let result = install_catalog_mod(&cfg, &mod_info).map(|p| p.display().to_string()).map_err(|e| e.to_string()); let _ = tx.send(WorkerResult::Install(result)); });
+            }
+            if let Some(v) = &m.version { ui.label(RichText::new(format!("Latest {}", v)).small().color(Color32::from_rgb(113,225,164))); }
+        });
+    }
     fn games_screen(&mut self, ui: &mut egui::Ui) { self.header(ui, "Your games", "Automatic discovery first. Manual paths are always available as a fallback."); if ui.button("Scan all locations").clicked() { self.scan_games(); } ui.add_space(14.0); self.section_games(ui); }
     fn downloads(&mut self, ui: &mut egui::Ui) { self.header(ui, "Downloads", "Every queued, verified and installed mod in one place."); if self.activity.is_empty() { ui.label("No downloads yet. Browse the catalog or send a mod from your phone."); } else { for item in &self.activity { egui::Frame::group(ui.style()).show(ui, |ui| { ui.label(RichText::new(item).strong()); ui.label(RichText::new("Ready for installation or sync").small().color(Color32::from_rgb(143,149,169))); }); } } }
     fn settings(&mut self, ui: &mut egui::Ui) { self.header(ui, "Settings", "Connect your ModPlatform account and tune the companion."); ui.label(RichText::new("Connection").size(18.0).strong()); ui.add_space(8.0); ui.label("Server"); ui.text_edit_singleline(&mut self.config.server); ui.add_space(8.0); ui.label("Desktop device token"); ui.add(egui::TextEdit::singleline(&mut self.config.token).password(true)); ui.label(RichText::new("Create or revoke this token from your ModPlatform Library page.").small().color(Color32::from_rgb(143,149,169))); ui.add_space(12.0); if ui.button("Save connection").clicked() { match save_config(&self.config) { Ok(_) => self.status = "Connection saved".into(), Err(e) => self.status = e.to_string() } } ui.separator(); ui.label(RichText::new("Install behavior").size(18.0).strong()); ui.label(format!("Queue polling interval: {} minutes", self.config.interval_minutes)); if ui.button("Check queue now").clicked() { self.sync_queue(); } }
@@ -392,7 +405,7 @@ impl CompanionApp {
 
 impl eframe::App for CompanionApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        while let Ok(result) = self.rx.try_recv() { self.loading = false; match result { WorkerResult::Search(Ok(r)) => { self.mods = r.results; self.status = "Catalog updated".into(); }, WorkerResult::Search(Err(e)) => self.status = format!("Search failed: {e}"), WorkerResult::Queue(ok) => { self.status = if ok { "Queue checked" } else { "Queue stopped" }.into(); }, WorkerResult::Scan(g) => { self.games = g; self.status = "Game scan complete".into(); } } }
+        while let Ok(result) = self.rx.try_recv() { self.loading = false; match result { WorkerResult::Search(Ok(r)) => { self.mods = r.results; self.status = "Catalog updated".into(); }, WorkerResult::Search(Err(e)) => self.status = format!("Search failed: {e}"), WorkerResult::Queue(ok) => { self.status = if ok { "Queue checked" } else { "Queue stopped" }.into(); }, WorkerResult::Scan(g) => { self.games = g; self.status = "Game scan complete".into(); }, WorkerResult::Install(Ok(path)) => { self.status = "Install complete".into(); self.activity.push(format!("Installed mod → {path}")); }, WorkerResult::Install(Err(e)) => { self.status = format!("Install failed: {e}"); self.activity.push(format!("Install failed: {e}")); } } }
         egui::SidePanel::left("nav").resizable(false).exact_width(224.0).show(ctx, |ui| self.sidebar(ui));
         egui::CentralPanel::default().show(ctx, |ui| { ui.add_space(28.0); match self.screen { Screen::Overview => self.overview(ui), Screen::Discover => self.discover(ui), Screen::Games => self.games_screen(ui), Screen::Downloads => self.downloads(ui), Screen::Activity => { self.header(ui,"Activity","A transparent log of what the companion is doing."); for e in &self.activity { ui.label(e); } }, Screen::Settings => self.settings(ui) } });
         ctx.request_repaint_after(Duration::from_millis(250));
@@ -400,6 +413,31 @@ impl eframe::App for CompanionApp {
 }
 
 fn urlencoding(input: &str) -> String { input.bytes().map(|b| match b { b'A'..=b'Z'|b'a'..=b'z'|b'0'..=b'9'|b'-'|b'_'|b'.'|b'~' => (b as char).to_string(), _ => format!("%{b:02X}") }).collect() }
+
+#[derive(Debug, Deserialize)]
+struct CatalogVersions { versions: Vec<CatalogVersion> }
+#[derive(Debug, Deserialize)]
+struct CatalogVersion {
+    version: String,
+    #[serde(rename = "fileName")] file_name: String,
+    sha256: Option<String>,
+    #[serde(rename = "directFile")] direct_file: bool,
+    #[serde(rename = "downloadUrl")] download_url: String,
+}
+
+fn install_catalog_mod(c: &Config, m: &CatalogMod) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    if c.token.is_empty() { return Err("connect a desktop device in Settings first".into()); }
+    let url = format!("{}/api/v1/mods/{}/versions", c.server.trim_end_matches('/'), urlencoding(&m.slug));
+    let versions: CatalogVersions = Client::new().get(url).bearer_auth(&c.token).send()?.error_for_status()?.json()?;
+    let v = versions.versions.into_iter().find(|v| v.direct_file).ok_or("this mod has no direct downloadable file")?;
+    let dir = find_game_dir(&m.game_slug, &m.game).ok_or_else(|| format!("{} was not found automatically; add its mod folder in Settings", m.game))?;
+    let bytes = Client::new().get(format!("{}{}", c.server.trim_end_matches('/'), v.download_url)).bearer_auth(&c.token).send()?.error_for_status()?.bytes()?;
+    if let Some(expected) = &v.sha256 { let got = format!("{:x}", Sha256::digest(&bytes)); if got != expected.to_lowercase() { return Err("SHA-256 checksum mismatch; file was rejected".into()); } }
+    fs::create_dir_all(&dir)?;
+    let safe = v.file_name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+    let target = dir.join(safe); let tmp = target.with_extension("part");
+    fs::write(&tmp, &bytes)?; fs::rename(tmp, &target)?; Ok(target)
+}
 
 fn discover_games() -> Vec<DetectedGame> {
     let mut out = Vec::new();
