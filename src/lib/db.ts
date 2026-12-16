@@ -158,6 +158,7 @@ function makeLite(): Database {
 
 function open(): Database {
   const url = process.env.DATABASE_URL?.trim();
+  if (!url && process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") console.error("[modplatform] WARNING: DATABASE_URL is not set in production. Accounts and sessions are stored in a local folder that is lost on redeploy. Set DATABASE_URL to PostgreSQL.");
   const d = url ? makePg(url) : makeLite();
   // Fill the catalog in the background (idempotent, locked, skipped when nothing changed). Not during `next build`.
   if (process.env.NEXT_PHASE !== "phase-production-build") g.__catalog = loadCatalog(d).then((r) => { if (r) console.log(`[modplatform] catalog loaded: ${r.games} games, ${r.mods} mods`); }).catch((e) => console.error("[modplatform] catalog load failed:", e));

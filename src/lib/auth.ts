@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { db } from "./db";
 
-export type User = { id: number; username: string; email: string; role: string; plan: string; bio: string; banned: number; hue: number; created_at: string; email_verified: number };
+export type User = { id: number; username: string; email: string; role: string; plan: string; bio: string; banned: number; hue: number; created_at: string; email_verified: number; exp?: number };
 const COOKIE = "mp_session";
-const TTL = 30 * 24 * 3600;
+const TTL = 365 * 24 * 3600;
 
 export function hashPassword(pw: string) {
   const salt = crypto.randomBytes(16);
@@ -33,8 +33,11 @@ export async function destroySession(token?: string) { if (token) await db().pre
 
 async function byToken(token?: string): Promise<User | null> {
   if (!token) return null;
-  const u = (await db().prepare(`SELECT u.id,u.username,u.email,u.role,u.plan,u.bio,u.banned,u.hue,u.created_at,u.email_verified FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?`).get(sha(token), Math.floor(Date.now() / 1000))) as User | undefined;
+  const u = (await db().prepare(`SELECT s.expires_at AS exp,u.id,u.username,u.email,u.role,u.plan,u.bio,u.banned,u.hue,u.created_at,u.email_verified FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?`).get(sha(token), Math.floor(Date.now() / 1000))) as User | undefined;
   if (!u || u.banned) return null;
+  // Sliding expiry: stay logged in as long as the site is used at least once in a while.
+  const now = Math.floor(Date.now() / 1000);
+  if ((u.exp ?? 0) - now < TTL - 24 * 3600) { await db().prepare("UPDATE sessions SET expires_at=? WHERE token_hash=?").run(now + TTL, sha(token)); }
   if (adminNames().includes(u.username.toLowerCase()) && u.role !== "admin") { await db().prepare("UPDATE users SET role='admin' WHERE id=?").run(u.id); u.role = "admin"; }
   return u;
 }
