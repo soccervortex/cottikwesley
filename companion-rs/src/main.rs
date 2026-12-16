@@ -2,6 +2,7 @@ mod activity;
 mod api;
 mod app;
 mod art;
+mod autostart;
 mod discovery;
 mod downloads;
 mod icons;

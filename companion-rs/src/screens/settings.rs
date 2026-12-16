@@ -46,6 +46,13 @@ impl CompanionApp {
         );
         section(
             ui,
+            Icon::Monitor,
+            "Startup",
+            "Whether the companion launches on its own, and how it opens.",
+            |ui| self.startup_card(ui),
+        );
+        section(
+            ui,
             Icon::Settings,
             "Advanced",
             "Files for support, and starting over.",
@@ -275,6 +282,39 @@ impl CompanionApp {
             self.config.reduced_motion = reduced;
             self.save_config();
             theme::apply_preferences(ui.ctx(), compact, reduced);
+        }
+    }
+
+    fn startup_card(&mut self, ui: &mut Ui) {
+        if !crate::autostart::supported() {
+            w::muted(ui, "Not available on this platform.");
+            return;
+        }
+        let mut on_boot = self.config.start_on_boot;
+        if switch(
+            ui,
+            "Start when you log in",
+            "Launches the companion on its own, with the OS.",
+            &mut on_boot,
+        ) {
+            match crate::autostart::set_enabled(on_boot) {
+                Ok(()) => {
+                    self.config.start_on_boot = on_boot;
+                    self.save_config();
+                }
+                Err(e) => self.toast(Tone::Danger, format!("Could not change this: {e}")),
+            }
+        }
+        w::divider(ui);
+        let mut minimized = self.config.start_minimized;
+        if switch(
+            ui,
+            "Start minimized",
+            "Opens in the background instead of popping up every time.",
+            &mut minimized,
+        ) {
+            self.config.start_minimized = minimized;
+            self.save_config();
         }
     }
 

@@ -27,6 +27,12 @@ pub struct Config {
     /// Poll the phone queue every `interval_minutes` and install what is waiting.
     #[serde(default = "default_true")]
     pub auto_sync: bool,
+    /// Registered to launch when you log in (kept in sync with the OS, not just this file).
+    #[serde(default)]
+    pub start_on_boot: bool,
+    /// Start in the background instead of popping the window up front every time.
+    #[serde(default)]
+    pub start_minimized: bool,
 }
 
 fn default_true() -> bool {
@@ -51,6 +57,8 @@ impl Default for Config {
             reduced_motion: false,
             compact_density: false,
             auto_sync: true,
+            start_on_boot: false,
+            start_minimized: false,
         }
     }
 }

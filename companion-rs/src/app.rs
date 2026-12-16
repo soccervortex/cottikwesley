@@ -196,10 +196,15 @@ pub struct CompanionApp {
     toasts: Vec<Toast>,
     bus: Bus,
     rx: Receiver<WorkerEvent>,
+    minimize_pending: bool,
 }
 
 impl CompanionApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, config: Config) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, mut config: Config) -> Self {
+        // Reflect what the OS actually has, in case the entry was removed or added by hand.
+        if crate::autostart::supported() {
+            config.start_on_boot = crate::autostart::is_enabled();
+        }
         let (tx, rx) = mpsc::channel();
         theme::apply(&cc.egui_ctx);
         theme::apply_preferences(&cc.egui_ctx, config.compact_density, config.reduced_motion);
@@ -244,6 +249,7 @@ impl CompanionApp {
                 ctx: cc.egui_ctx.clone(),
             },
             rx,
+            minimize_pending: config.start_minimized,
             config,
         };
         app.scan_games();
@@ -1277,6 +1283,10 @@ fn ago_seconds(s: i64) -> String {
 
 impl eframe::App for CompanionApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.minimize_pending {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            self.minimize_pending = false;
+        }
         self.images.poll(ctx);
         self.drain_events();
         self.timers();
