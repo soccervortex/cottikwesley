@@ -8,6 +8,9 @@ import { loadCatalog } from "./catalog";
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), ".data"));
 export const FILES_DIR = path.join(DATA_DIR, "files");
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+/** Temporary local copies of externally hosted mod files, fetched on demand so a checksum can be
+ *  verified and the desktop companion can install them. Deleted again after being served; see mirror.ts. */
+export const MIRROR_DIR = path.join(DATA_DIR, "mirror");
 
 export const CATEGORIES = ["Gameplay", "Graphics", "Audio", "Utility", "Content", "Library"] as const;
 
@@ -54,6 +57,10 @@ CREATE TABLE IF NOT EXISTS versions(
   changelog TEXT NOT NULL DEFAULT '', file_path TEXT, file_name TEXT NOT NULL, size BIGINT NOT NULL DEFAULT 0,
   sha256 TEXT NOT NULL DEFAULT '', downloads INTEGER NOT NULL DEFAULT 0, scan TEXT NOT NULL DEFAULT '',
   created_at ${NOW}, external_url TEXT, source_downloads INTEGER NOT NULL DEFAULT 0, UNIQUE(mod_id, version));
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS mirror_path TEXT;
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS mirror_sha256 TEXT NOT NULL DEFAULT '';
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS mirror_size BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS mirror_expires_at BIGINT NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS download_stats(mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE, day TEXT NOT NULL,
   count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(mod_id, day));
 CREATE TABLE IF NOT EXISTS dl_seen(key TEXT PRIMARY KEY, ts BIGINT NOT NULL);
@@ -110,7 +117,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS sync_queue_open ON sync_queue(user_id, mod_id,
 type G = { __db?: Database; __catalog?: Promise<unknown> };
 const g = globalThis as unknown as G;
 
-const mkdirs = () => { for (const d of [DATA_DIR, FILES_DIR, UPLOAD_DIR]) fs.mkdirSync(d, { recursive: true }); };
+const mkdirs = () => { for (const d of [DATA_DIR, FILES_DIR, UPLOAD_DIR, MIRROR_DIR]) fs.mkdirSync(d, { recursive: true }); };
 const wrap = (r: { rows: any[]; rowCount?: number | null }) => ({ rows: r.rows, rowCount: r.rowCount ?? r.rows.length });
 
 function makePg(url: string): Database {

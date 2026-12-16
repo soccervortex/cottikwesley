@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
 import { db } from "./db";
 import { versionsOf } from "./queries";
+import { ensureMirrored } from "./mirror";
 
 /** Server side of the mobile to desktop queue. See docs/desktop-sync.md. */
 export type Device = { id: number; user_id: number; name: string; kind: string };
@@ -44,12 +45,23 @@ export async function enqueue(userId: number, slug: string, deviceId?: number | 
 type Row = { id: number; status: string; error: string; created_at: string; updated_at: string; mod_id: number; version_id: number | null; slug: string; name: string; game: string; game_slug: string; device_id: number | null };
 const SELECT = "SELECT q.id,q.status,q.error,q.created_at,q.updated_at,q.mod_id,q.version_id,q.device_id,m.slug,m.name,g.name AS game,g.slug AS game_slug FROM sync_queue q JOIN mods m ON m.id=q.mod_id JOIN games g ON g.slug=m.game_slug";
 
-async function present(r: Row) {
+/** mirror=true also fetches and caches an externally hosted file so it can be installed with a
+ *  verified checksum, same as one we host ourselves (see lib/mirror.ts). Only the device polling
+ *  path does this: the website's own queue page must stay fast, so it reports whatever is already
+ *  known without fetching anything on its own. */
+async function present(r: Row, mirror: boolean) {
   const vs = await versionsOf(r.mod_id), v = (r.version_id ? vs.find((x) => x.id === r.version_id) : null) ?? vs.find((x) => x.channel === "release") ?? vs[0];
+  let directFile = !!v?.file_path, sha256 = v?.sha256 || null;
+  if (v && !directFile && v.external_url) {
+    if (mirror) {
+      const mirrored = await ensureMirrored(v);
+      if (mirrored) { directFile = true; sha256 = mirrored.sha256; }
+    } else if (v.mirror_path && v.mirror_expires_at > Date.now()) { directFile = true; sha256 = v.mirror_sha256; }
+  }
   return {
     id: r.id, status: r.status, error: r.error, created_at: r.created_at, updated_at: r.updated_at, device_id: r.device_id,
     mod: { slug: r.slug, name: r.name, game: r.game, game_slug: r.game_slug },
-    version: v ? { id: v.id, version: v.version, file_name: v.file_name, size: v.size, sha256: v.sha256 || null, loaders: v.loaders, game_versions: v.game_versions, direct_file: !!v.file_path } : null,
+    version: v ? { id: v.id, version: v.version, file_name: v.file_name, size: v.size, sha256, loaders: v.loaders, game_versions: v.game_versions, direct_file: directFile } : null,
     download_url: v ? `/api/v1/download?slug=${encodeURIComponent(r.slug)}&version=${encodeURIComponent(v.version)}` : null,
   };
 }
@@ -57,9 +69,9 @@ async function present(r: Row) {
 export async function openFor(dev: Device) {
   const rows = (await db().prepare(`${SELECT} WHERE q.user_id=? AND q.status IN ('queued','delivered') AND (q.device_id IS NULL OR q.device_id=?) ORDER BY q.id LIMIT 100`).all(dev.user_id, dev.id)) as Row[];
   if (rows.length) await db().prepare("UPDATE sync_queue SET status='delivered',updated_at=datetime('now') WHERE status='queued' AND id=ANY(?)").run(rows.map((r) => r.id));
-  return Promise.all(rows.map((r) => present({ ...r, status: "delivered" })));
+  return Promise.all(rows.map((r) => present({ ...r, status: "delivered" }, true)));
 }
-export async function itemsOf(userId: number) { return Promise.all(((await db().prepare(`${SELECT} WHERE q.user_id=? ORDER BY q.id DESC LIMIT 50`).all(userId)) as Row[]).map(present)); }
+export async function itemsOf(userId: number) { return Promise.all(((await db().prepare(`${SELECT} WHERE q.user_id=? ORDER BY q.id DESC LIMIT 50`).all(userId)) as Row[]).map((r) => present(r, false))); }
 
 /** Device reports the result. Only open items of that device's owner can be acknowledged. */
 export async function ack(dev: Device, id: number, status: string, error: string) {
