@@ -9,3 +9,6 @@ export async function sendReset(userId: number, email: string, username: string)
   const link = `${siteUrl()}/reset-password?token=${await createToken(userId, "reset")}`;
   return sendMail(email, "Reset your ModPlatform password", `Hi ${username},\n\nChoose a new password within 1 hour:\n${link}\n\nIf you did not ask for this you can ignore this message. Your password stays the same.`);
 }
+export async function sendWelcome(email: string, username: string) {
+  return sendMail(email, "Welcome to ModPlatform", `Hi ${username},\n\nYour email is confirmed and your account is ready. Welcome to ModPlatform!\n\n${siteUrl()}`);
+}
