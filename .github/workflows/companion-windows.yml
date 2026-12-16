@@ -29,7 +29,8 @@ jobs:
           path: dist/
 
   linux-release:
-    runs-on: ubuntu-latest
+    # Build against glibc 2.35 so the binary also runs on older supported Linux desktops.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
