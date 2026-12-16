@@ -350,7 +350,40 @@ impl CompanionApp {
     }
     fn metric(&self, ui: &mut egui::Ui, label: &str, value: &str, hint: &str) { egui::Frame::group(ui.style()).show(ui, |ui| { ui.set_min_size(Vec2::new(190.0, 92.0)); ui.label(RichText::new(label).small().color(Color32::from_rgb(137,144,164))); ui.label(RichText::new(value).size(30.0).strong().color(Color32::from_rgb(227,230,242))); ui.label(RichText::new(hint).small().color(Color32::from_rgb(113,225,164))); }); }
     fn section_games(&self, ui: &mut egui::Ui) { ui.label(RichText::new("Detected games").size(18.0).strong()); ui.add_space(8.0); if self.games.is_empty() { ui.label("No supported games found yet. Try scanning again or add a path in Settings."); } else { for g in &self.games { egui::Frame::group(ui.style()).show(ui, |ui| { ui.horizontal(|ui| { ui.label(RichText::new(&g.name).strong()); ui.label(RichText::new(&g.kind).small().color(Color32::from_rgb(143,149,169))); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(RichText::new(if g.ready { "READY" } else { "PATH NEEDED" }).small().color(if g.ready { Color32::from_rgb(113,225,164) } else { Color32::from_rgb(235,178,77) })); }); }); ui.label(RichText::new(&g.path).small().color(Color32::from_rgb(113,119,139))); }); ui.add_space(5.0); } } }
-    fn discover(&mut self, ui: &mut egui::Ui) { self.header(ui, "Discover mods", "Explore the live ModPlatform catalog and install what fits your setup."); ui.horizontal(|ui| { let input = ui.add_sized([420.0, 34.0], egui::TextEdit::singleline(&mut self.query).hint_text("Search mods, games or creators…")); if input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) { self.search(); } if ui.button("Search").clicked() { self.search(); } }); ui.add_space(18.0); if self.loading { ui.spinner(); ui.label("Loading the catalog…"); } if let Some(selected) = self.selected.clone() { self.mod_detail(ui, &selected); } else if self.mods.is_empty() { ui.label(RichText::new("Start with a search").size(18.0).strong()); ui.label("The latest approved ModPlatform catalog will appear here."); } else { egui::Grid::new("mods").num_columns(2).spacing([12.0,12.0]).show(ui, |ui| { for m in self.mods.clone() { egui::Frame::group(ui.style()).show(ui, |ui| { ui.set_min_size(Vec2::new(330.0, 124.0)); ui.label(RichText::new(&m.name).size(17.0).strong()); ui.label(RichText::new(format!("{} · {}", m.game, m.loader.clone().unwrap_or_else(|| "Any loader".into()))).small().color(Color32::from_rgb(143,149,169))); ui.label(RichText::new(&m.summary).small().color(Color32::from_rgb(181,185,200)).text_style(egui::TextStyle::Body)); ui.add_space(6.0); ui.horizontal(|ui| { ui.label(RichText::new(format!("{} downloads", m.downloads)).small().color(Color32::from_rgb(113,225,164))); if ui.button("View").clicked() { self.selected = Some(m.clone()); } }); }); }); ui.end_row(); } }); } }
+    fn discover(&mut self, ui: &mut egui::Ui) {
+        self.header(ui, "Discover mods", "Explore the live ModPlatform catalog and install what fits your setup.");
+        ui.horizontal(|ui| {
+            let input = ui.add_sized([420.0, 34.0], egui::TextEdit::singleline(&mut self.query).hint_text("Search mods, games or creators…"));
+            if input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) { self.search(); }
+            if ui.button("Search").clicked() { self.search(); }
+        });
+        ui.add_space(18.0);
+        if self.loading { ui.spinner(); ui.label("Loading the catalog…"); }
+        if let Some(selected) = self.selected.clone() {
+            self.mod_detail(ui, &selected);
+        } else if self.mods.is_empty() {
+            ui.label(RichText::new("Start with a search").size(18.0).strong());
+            ui.label("The latest approved ModPlatform catalog will appear here.");
+        } else {
+            let mods = self.mods.clone();
+            egui::Grid::new("mods").num_columns(2).spacing([12.0, 12.0]).show(ui, |ui| {
+                for (i, m) in mods.into_iter().enumerate() {
+                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                        ui.set_min_size(Vec2::new(330.0, 124.0));
+                        ui.label(RichText::new(&m.name).size(17.0).strong());
+                        ui.label(RichText::new(format!("{} · {}", m.game, m.loader.clone().unwrap_or_else(|| "Any loader".into()))).small().color(Color32::from_rgb(143, 149, 169)));
+                        ui.label(RichText::new(&m.summary).small().color(Color32::from_rgb(181, 185, 200)));
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(format!("{} downloads", m.downloads)).small().color(Color32::from_rgb(113, 225, 164)));
+                            if ui.button("View").clicked() { self.selected = Some(m.clone()); }
+                        });
+                    });
+                    if i % 2 == 1 { ui.end_row(); }
+                }
+            });
+        }
+    }
     fn mod_detail(&mut self, ui: &mut egui::Ui, m: &CatalogMod) { if ui.button("← Back to results").clicked() { self.selected = None; return; } ui.add_space(10.0); ui.label(RichText::new(&m.name).size(30.0).strong()); ui.label(RichText::new(format!("{}  ·  by {}", m.game, m.author)).color(Color32::from_rgb(143,149,169))); ui.add_space(12.0); ui.label(&m.summary); ui.add_space(16.0); ui.horizontal(|ui| { if ui.button(RichText::new("Install mod").strong()).clicked() { self.status = format!("Queued {} for installation", m.name); self.activity.push(format!("Queued {}", m.name)); } if let Some(v) = &m.version { ui.label(RichText::new(format!("Latest {}", v)).small().color(Color32::from_rgb(113,225,164))); } }); }
     fn games_screen(&mut self, ui: &mut egui::Ui) { self.header(ui, "Your games", "Automatic discovery first. Manual paths are always available as a fallback."); if ui.button("Scan all locations").clicked() { self.scan_games(); } ui.add_space(14.0); self.section_games(ui); }
     fn downloads(&mut self, ui: &mut egui::Ui) { self.header(ui, "Downloads", "Every queued, verified and installed mod in one place."); if self.activity.is_empty() { ui.label("No downloads yet. Browse the catalog or send a mod from your phone."); } else { for item in &self.activity { egui::Frame::group(ui.style()).show(ui, |ui| { ui.label(RichText::new(item).strong()); ui.label(RichText::new("Ready for installation or sync").small().color(Color32::from_rgb(143,149,169))); }); } } }
