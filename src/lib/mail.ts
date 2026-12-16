@@ -6,7 +6,9 @@ import tls from "node:tls";
  *  Without either, nothing is sent and the message (including links) is written to the server log. */
 export const mailEnabled = () => !!(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
 export const siteUrl = () => SITE_URL;
-const from = () => process.env.MAIL_FROM || "ModPlatform <noreply@localhost>";
+// A localhost sender makes Resend reject the request with 422. Keep the
+// production fallback valid even when MAIL_FROM was omitted from the app env.
+const from = () => process.env.MAIL_FROM || "ModPlatform <noreply@modplatform.stratahost.xyz>";
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ");
 
 export async function sendMail(to: string, subject: string, text: string): Promise<boolean> {
