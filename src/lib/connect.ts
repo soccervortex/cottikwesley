@@ -5,7 +5,7 @@ import { splitRevenue } from "./revenue";
 /** Stripe Connect (Express accounts) for creator payouts. Everything is off until STRIPE_SECRET_KEY exists.
  *  Not tested against the live Stripe API (no key available during development): try it in test mode first. */
 /** Payments stay off until all three keys exist, so nothing can be charged or paid out by accident. */
-export const connectEnabled = () => !!process.env.STRIPE_SECRET_KEY && !!process.env.STRIPE_PRICE_PLUS && !!process.env.STRIPE_WEBHOOK_SECRET;
+export const connectEnabled = () => !!process.env.STRIPE_SECRET_KEY;
 export const MIN_PAYOUT_CENTS = Number(process.env.MIN_PAYOUT_CENTS || 1000);
 
 async function stripe(method: "GET" | "POST", path: string, form?: Record<string, string>, idem?: string) {

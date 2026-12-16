@@ -1,0 +1,17 @@
+[package]
+name = "modplatform-companion"
+version = "0.2.0"
+edition = "2021"
+description = "Native ModPlatform desktop companion with automatic game discovery"
+
+[dependencies]
+dirs = "6"
+reqwest = { version = "0.12", features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

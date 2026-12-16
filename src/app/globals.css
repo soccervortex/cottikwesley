@@ -1,6 +1,7 @@
 @tailwind base;@tailwind components;@tailwind utilities;
 @layer base{
   html{background:#08090b;scroll-behavior:smooth}
+  html,body{min-height:100%;margin:0}
   body{@apply bg-bg text-soft antialiased font-sans}
   h1,h2,h3{@apply text-ink font-semibold;letter-spacing:-.025em}
   :focus-visible{outline:2px solid #8b95ff;outline-offset:2px;border-radius:6px}
@@ -19,5 +20,14 @@
   .eyebrow{@apply text-xs font-medium uppercase tracking-[.08em] text-muted}
   .h2{@apply text-xl font-semibold sm:text-2xl}
   .tnum{font-variant-numeric:tabular-nums}
+  /* iOS 26/27 standalone PWAs sample the edge of a fixed header for the
+     Liquid Glass status-bar treatment. Keep that sampled edge opaque and
+     put the safe-area padding inside the header instead of under the blur. */
+  .pwa-header{background:#08090b!important;isolation:isolate;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (display-mode:standalone){
+  html,body{background:#08090b;min-height:100vh;min-height:100dvh}
+  .pwa-header{padding-top:env(safe-area-inset-top);}
+  body{padding-bottom:env(safe-area-inset-bottom)}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

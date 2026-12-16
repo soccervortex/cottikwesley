@@ -12,5 +12,5 @@ export default function UserMenu({ username, staff }: { username: string; staff:
   return (<div ref={root} className="relative"><button type="button" className="btn-ghost max-w-[9rem] !px-3" aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" onClick={() => setOpen((o) => !o)}><span className="truncate">{username}</span></button>
     {open ? <div role="menu" className="absolute right-0 top-12 z-50 w-52 rounded-lg border border-line2 bg-s2 p-2 shadow-2xl">
       <Link className={item} onClick={close} href={`/creators/${username}`}>My profile</Link><Link className={item} onClick={close} href="/dashboard">Creator dashboard</Link><Link className={item} onClick={close} href="/library">My library</Link>
-      {staff ? <Link className={item} onClick={close} href="/admin">Moderation</Link> : null}<Link className={item} onClick={close} href="/settings">Settings</Link><button className={item} onClick={out}>Log out</button></div> : null}</div>);
+      {staff ? <Link className={item} onClick={close} href="/admin">Moderation</Link> : null}<Link className={item} onClick={close} href="/settings">Settings</Link><Link className={item} onClick={close} href="/settings#payouts">Payout account</Link><button className={item} onClick={out}>Log out</button></div> : null}</div>);
 }

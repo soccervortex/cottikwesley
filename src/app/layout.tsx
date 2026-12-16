@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/apple-icon.png" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
-  openGraph: { type: "website", url: "/", siteName: "ModPlatform", title: "ModPlatform: discover and share game mods", description: "Fast, scanned and creator friendly game mods.", locale: "en_US" },
+  openGraph: { type: "website", url: "/", siteName: "ModPlatform", title: "ModPlatform: discover and share game mods", description: "Fast, scanned and creator friendly game mods.", locale: "en_US", images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: "ModPlatform" }] },
   twitter: { card: "summary_large_image", title: "ModPlatform: discover and share game mods", description: "Fast, scanned and creator friendly game mods." },
 };
 const nav = [["/games", "Games"], ["/mods", "Browse"], ["/creators", "Creators"], ["/premium", "Premium"]];
