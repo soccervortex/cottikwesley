@@ -1,15 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
 export const dynamic = "force-dynamic";
+const PLATFORMS = {
+  windows: { filename: "modplatform-companion.exe", envVar: "MODPLATFORM_COMPANION_BINARY", contentType: "application/vnd.microsoft.portable-executable" },
+  linux: { filename: "modplatform-companion-linux-x64", envVar: "MODPLATFORM_COMPANION_LINUX_BINARY", contentType: "application/octet-stream" },
+  deb: { filename: "modplatform-companion-linux-x64.deb", envVar: "MODPLATFORM_COMPANION_DEB_BINARY", contentType: "application/vnd.debian.binary-package" },
+} as const;
 export function GET(req: Request) {
-  const platform = new URL(req.url).searchParams.get("platform") === "linux" ? "linux" : "windows";
-  const filename = platform === "linux" ? "modplatform-companion-linux-x64" : "modplatform-companion.exe";
+  const requested = new URL(req.url).searchParams.get("platform");
+  const platform = requested === "linux" ? "linux" : requested === "deb" ? "deb" : "windows";
+  const { filename, envVar, contentType } = PLATFORMS[platform];
   const candidates = [
-    platform === "linux" ? process.env.MODPLATFORM_COMPANION_LINUX_BINARY : process.env.MODPLATFORM_COMPANION_BINARY,
+    process.env[envVar],
     path.join(process.cwd(), "public", "downloads", filename),
     path.join(process.cwd(), "companion-rs", "dist", filename),
   ].filter(Boolean) as string[];
   const f = candidates.find((candidate) => fs.existsSync(candidate));
   if (!f) return new Response("Companion release is not installed on this deployment. Build companion-rs first.", { status: 404 });
-  return new Response(fs.readFileSync(f), { headers: { "Content-Type": platform === "linux" ? "application/octet-stream" : "application/vnd.microsoft.portable-executable", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "no-store" } });
+  return new Response(fs.readFileSync(f), { headers: { "Content-Type": contentType, "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "no-store" } });
 }

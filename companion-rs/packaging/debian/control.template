@@ -1,0 +1,15 @@
+Package: modplatform-companion
+Version: __VERSION__
+Section: utils
+Priority: optional
+Architecture: amd64
+Depends: libc6, libssl3
+Recommends: libx11-6, libxkbcommon0, libwayland-client0
+Maintainer: ModPlatform <support@modplatform.stratahost.xyz>
+Installed-Size: __SIZE_KB__
+Homepage: https://modplatform.stratahost.xyz/companion
+Description: ModPlatform desktop companion
+ Native desktop app that installs mods queued from the ModPlatform
+ phone app straight into your local game folders, with SHA-256
+ verification and atomic installs. Run 'modplatform-companion' to
+ start it, or 'modplatform-companion --once' for a single check.

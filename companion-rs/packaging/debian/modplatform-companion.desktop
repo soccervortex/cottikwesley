@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ModPlatform Companion
+Comment=Install mods queued from your phone
+Exec=modplatform-companion
+Icon=applications-games
+Terminal=false
+Categories=Game;Utility;

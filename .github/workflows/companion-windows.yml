@@ -44,6 +44,7 @@ jobs:
           mkdir -p dist
           cp companion-rs/target/x86_64-unknown-linux-gnu/release/modplatform-companion dist/modplatform-companion-linux-x64
           cp docs/COMPANION.md dist/COMPANION.md
+          companion-rs/packaging/build-deb.sh dist/modplatform-companion-linux-x64 dist/modplatform-companion-linux-x64.deb
       - uses: actions/upload-artifact@v4
         with:
           name: modplatform-companion-linux-x64
