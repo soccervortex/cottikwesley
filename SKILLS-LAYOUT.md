@@ -30,6 +30,6 @@ Dark, calm, dense. Near-black canvas, hairline borders, one lavender accent, gre
 - Server components fetch data directly; forms are small client components that POST/PATCH to `/api/v1/...` and show a `role="status"` message.
 - Validate on the server in the route handler; the client only helps.
 - Config via env (see `.env.example`): DATABASE_URL, NEXT_PUBLIC_SITE_URL (default https://modplatform.stratahost.xyz), MAIL_FROM, RESEND_API_KEY, STRIPE_*. Optional features stay off until their env is set.
-- Plus plan costs 29 euro per month.
+- Plus plan costs 5 euro per month.
 - Mail: Resend HTTP API or SMTP; MAIL_FROM must be `Name <addr@verified-domain>`; without it the Resend test sender is used.
 - Type check with `npm run lint` (tsc), build with `npm run build`.
