@@ -6,16 +6,26 @@ import tls from "node:tls";
  *  Without either, nothing is sent and the message (including links) is written to the server log. */
 export const mailEnabled = () => !!(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
 export const siteUrl = () => SITE_URL;
-// A localhost sender makes Resend reject the request with 422. Keep the
-// production fallback valid even when MAIL_FROM was omitted from the app env.
-const from = () => process.env.MAIL_FROM || "ModPlatform <noreply@modplatform.stratahost.xyz>";
+// Resend answers 422 for a from address that is not "email@domain" or "Name <email@domain>",
+// or whose domain is not verified. Normalise MAIL_FROM; without it use Resend's test sender
+// (which can only deliver to the Resend account owner's own address).
+const TEST_FROM = "ModPlatform <onboarding@resend.dev>";
+export const from = () => {
+  const raw = (process.env.MAIL_FROM || "").trim().replace(/^["']|["']$/g, "");
+  if (!raw) return TEST_FROM;
+  const m = /^(.*?)<\s*([^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)\s*>$/.exec(raw);
+  if (m) return `${m[1].trim().replace(/["<>]/g, "") || "ModPlatform"} <${m[2]}>`;
+  if (/^[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+$/.test(raw)) return `ModPlatform <${raw}>`;
+  console.error("[mail] MAIL_FROM is not a valid address, using the Resend test sender:", raw);
+  return TEST_FROM;
+};
 const clean = (s: string) => s.replace(/[\r\n]+/g, " ");
 
 export async function sendMail(to: string, subject: string, text: string): Promise<boolean> {
   try {
     if (process.env.RESEND_API_KEY) {
       const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: from(), to: [to], subject, text }), signal: AbortSignal.timeout(15000) });
-      if (!r.ok) throw new Error(`Resend ${r.status}`);
+      if (!r.ok) { const detail = (await r.text().catch(() => "")).slice(0, 500); throw new Error(`Resend ${r.status} (from: ${from()}): ${detail}`); }
       return true;
     }
     if (process.env.SMTP_HOST) { await smtp(to, subject, text); return true; }

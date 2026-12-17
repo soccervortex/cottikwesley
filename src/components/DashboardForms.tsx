@@ -24,16 +24,16 @@ export function EditModForm({ m }: { m: { slug: string; name: string; summary: s
     <div className="sm:col-span-2"><label htmlFor="ed" className={lab}>Description</label><textarea id="ed" name="description" rows={8} defaultValue={m.description} className="input !h-auto py-2" /></div>
     <div><label htmlFor="ec" className={lab}>Category</label><select id="ec" name="category" defaultValue={m.category} className="input">{["Gameplay", "Graphics", "Audio", "Utility", "Content", "Library"].map((c) => <option key={c}>{c}</option>)}</select></div>
     <div><label htmlFor="el" className={lab}>License</label><input id="el" name="license" defaultValue={m.license} className="input" /></div>
-    <div><label htmlFor="eu" className={lab}>Source URL</label><input id="eu" name="source_url" defaultValue={m.source_url} className="input" /></div>
+    <div><label htmlFor="eu" className={lab}>Source URL</label><input id="eu" name="source_url" defaultValue={m.source_url} placeholder="https://github.com/owner/repo" className="input" /></div>
     <div><label htmlFor="ei" className={lab}>Issues URL</label><input id="ei" name="issues_url" defaultValue={m.issues_url} className="input" /></div>
     <div className="sm:col-span-2"><label htmlFor="eic" className={lab}>Replace icon</label><input id="eic" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => icon(e.target.files?.[0])} className="text-sm text-muted file:mr-3 file:rounded-md file:border file:border-line2 file:bg-s2 file:px-3 file:py-1.5 file:text-ink" /></div>
     <p role="status" className={`sm:col-span-2 text-sm ${ok ? "text-dl2" : "text-red-300"}`}>{msg}</p>
     <div className="flex gap-3 sm:col-span-2"><button className="btn">Save changes</button><button type="button" onClick={del} className="btn-ghost !border-red-500/40 !text-red-300">Delete mod</button></div></form>);
 }
-export function SettingsForm({ bio }: { bio: string }) {
+export function SettingsForm({ bio, github = "" }: { bio: string; github?: string }) {
   const [msg, setMsg] = useState("");
-  return (<form onSubmit={async (e) => { e.preventDefault(); const res = await call("/api/v1/me", "PATCH", { bio: new FormData(e.currentTarget).get("bio") }); setMsg(res.ok ? "Saved." : res.data.error || "Failed"); }} className="panel space-y-4 p-5">
-    <div><label htmlFor="bio" className={lab}>Bio</label><textarea id="bio" name="bio" rows={3} maxLength={300} defaultValue={bio} className="input !h-auto py-2" /></div><p role="status" className="text-sm text-dl2">{msg}</p><button className="btn">Save</button></form>);
+  return (<form onSubmit={async (e) => { e.preventDefault(); const res = await call("/api/v1/me", "PATCH", { bio: new FormData(e.currentTarget).get("bio"), github: new FormData(e.currentTarget).get("github") }); setMsg(res.ok ? "Saved." : res.data.error || "Failed"); }} className="panel space-y-4 p-5">
+    <div><label htmlFor="bio" className={lab}>Bio</label><textarea id="bio" name="bio" rows={3} maxLength={300} defaultValue={bio} className="input !h-auto py-2" /></div><div><label htmlFor="gh" className={lab}>GitHub link</label><input id="gh" name="github" defaultValue={github} placeholder="https://github.com/name" className="input" /></div><p role="status" className="text-sm text-dl2">{msg}</p><button className="btn">Save</button></form>);
 }
 export function ModerateButtons({ slug }: { slug: string }) {
   const r = useRouter();

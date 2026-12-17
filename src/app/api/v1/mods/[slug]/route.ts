@@ -1,3 +1,4 @@
+import { normalizeGithubUrl } from "@/lib/github";
 import { NextRequest } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,12 +19,16 @@ export async function PATCH(req: NextRequest, { params }: { params: { slug: stri
   const m = await modBySlug(params.slug); if (!m) return fail("not found", 404);
   if (m.author_id !== u.id && u.role === "user") return fail("forbidden", 403);
   const b = await body(req);
+  const rawSrc = typeof b.source_url === "string" ? b.source_url.trim() : "";
+  const gh = rawSrc && (/^https?:\/\/(www\.)?github\.com\//i.test(rawSrc) || /^[\w.-]+\/[\w.-]+$/.test(rawSrc)) ? normalizeGithubUrl(rawSrc) : rawSrc;
+  if (gh === null || (gh && !/^https?:\/\//i.test(gh)) || gh.length > 200) return fail("Source URL must be a GitHub repository, for example https://github.com/owner/repo");
+  const src = gh;
   const cat = str(b.category, 30) || m.category;
   if (!(CATEGORIES as readonly string[]).includes(cat)) return fail("Unknown category");
   const name = str(b.name, 80) || m.name;
   if (name.length < 3) return fail("Name needs at least 3 characters");
   await db().prepare("UPDATE mods SET name=?,summary=?,description=COALESCE(?,description),category=?,license=?,source_url=COALESCE(?,source_url),issues_url=COALESCE(?,issues_url),updated_at=datetime('now') WHERE id=?")
-    .run(name, b.summary !== undefined ? str(b.summary, 200) : m.summary, b.description !== undefined ? str(b.description, 20000) : null, cat, str(b.license, 40) || m.license, b.source_url !== undefined ? str(b.source_url, 200) : null, b.issues_url !== undefined ? str(b.issues_url, 200) : null, m.id);
+    .run(name, b.summary !== undefined ? str(b.summary, 200) : m.summary, b.description !== undefined ? str(b.description, 20000) : null, cat, str(b.license, 40) || m.license, b.source_url !== undefined ? src : null, b.issues_url !== undefined ? str(b.issues_url, 200) : null, m.id);
   return json({ ok: true });
 }
 export async function DELETE(req: NextRequest, { params }: { params: { slug: string } }) {

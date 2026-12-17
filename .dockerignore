@@ -16,3 +16,15 @@ public/uploads
 coverage
 tmp
 
+.data
+companion-rs
+companion
+.github
+.vscode
+npm-debug.log*
+*.tsbuildinfo
+*.zip
+*.exe
+*.msi
+*.dmg
+*.tar.gz

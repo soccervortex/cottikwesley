@@ -15,8 +15,8 @@ export function Waitlist() {
 }
 export function EarningsCalc() {
   const [dl, setDl] = useState(50000), [subs, setSubs] = useState(2000);
-  const pool = subs * 5 * 0.7, share = Math.min(1, dl / (subs * 40 || 1)), est = pool * share;
+  const pool = subs * 29 * 0.7, share = Math.min(1, dl / (subs * 40 || 1)), est = pool * share;
   return (<div className="panel space-y-5 p-5"><div><label htmlFor="cdl" className="mb-1.5 flex justify-between text-sm text-ink"><span>Your monthly downloads</span><span className="tnum">{dl.toLocaleString("en")}</span></label><input id="cdl" type="range" min={1000} max={500000} step={1000} value={dl} onChange={(e) => setDl(+e.target.value)} className="w-full accent-[#6d78e0]" /></div>
     <div><label htmlFor="csub" className="mb-1.5 flex justify-between text-sm text-ink"><span>Plus members on the platform</span><span className="tnum">{subs.toLocaleString("en")}</span></label><input id="csub" type="range" min={100} max={50000} step={100} value={subs} onChange={(e) => setSubs(+e.target.value)} className="w-full accent-[#6d78e0]" /></div>
-    <p className="text-sm text-muted">Illustrative estimate (70% of $5 per member, split by download share, assuming 40 downloads per member each month): <span className="text-lg font-semibold text-ink tnum">${est.toFixed(0)}</span> per month. Real payouts depend on actual Plus revenue and download share.</p></div>);
+    <p className="text-sm text-muted">Illustrative estimate (70% of €29 per member, split by download share, assuming 40 downloads per member each month): <span className="text-lg font-semibold text-ink tnum">€{est.toFixed(0)}</span> per month. Real payouts depend on actual Plus revenue and download share.</p></div>);
 }

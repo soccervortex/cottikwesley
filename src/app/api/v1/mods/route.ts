@@ -1,3 +1,5 @@
+import { normalizeGithubUrl } from "@/lib/github";
+const srcOf = (v: unknown) => { const t = typeof v === "string" ? v.trim() : ""; if (!t) return ""; if (/^https?:\/\/(www\.)?github\.com\//i.test(t) || /^[\w.-]+\/[\w.-]+$/.test(t)) return normalizeGithubUrl(t); return t.length <= 200 && /^https?:\/\//i.test(t) ? t : null; };
 import { NextRequest } from "next/server";
 import { actor, body, fail, json, str } from "@/lib/api";
 import { searchMods } from "@/lib/queries";
@@ -15,7 +17,8 @@ export async function POST(req: NextRequest) {
   const u = await actor(req); if (!u) return fail("Log in first", 401);
   if (mailEnabled() && !u.email_verified && u.role === "user") return fail("Confirm your email address first (see Settings).", 403);
   const b = await body(req);
-  const r = await createMod(u.id, { name: str(b.name, 80), summary: str(b.summary, 200), description: str(b.description, 20000), category: str(b.category, 30), game: str(b.game, 40).toLowerCase(), license: str(b.license, 40), source_url: str(b.source_url, 200), issues_url: str(b.issues_url, 200), premium: !!b.premium && stripeEnabled() }, u.role === "admin");
+  const src = srcOf(b.source_url); if (src === null) return fail("Source URL must be a GitHub repository, for example https://github.com/owner/repo");
+  const r = await createMod(u.id, { name: str(b.name, 80), summary: str(b.summary, 200), description: str(b.description, 20000), category: str(b.category, 30), game: str(b.game, 40).toLowerCase(), license: str(b.license, 40), source_url: src, issues_url: str(b.issues_url, 200), premium: !!b.premium && stripeEnabled() }, u.role === "admin");
   if ("error" in r) return fail(r.error);
   return json(r, 201);
 }
