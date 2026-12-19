@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { db } from "./db";
 
 export type User = { id: number; username: string; email: string; role: string; plan: string; bio: string; banned: number; hue: number; created_at: string; email_verified: number; exp?: number };
+import { COOKIE_DOMAIN } from "./site";
 const COOKIE = "mp_session";
 const TTL = 365 * 24 * 3600;
 
@@ -27,8 +28,8 @@ export async function createSession(userId: number) {
   await db().prepare("DELETE FROM sessions WHERE expires_at < ?").run(Math.floor(Date.now() / 1000));
   return token;
 }
-export const sessionCookie = (token: string) => ({ name: COOKIE, value: token, httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1", path: "/", maxAge: TTL });
-export const clearCookie = () => ({ name: COOKIE, value: "", httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1", path: "/", maxAge: 0 });
+export const sessionCookie = (token: string) => ({ name: COOKIE, value: token, httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1", path: "/", maxAge: TTL, ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {}) });
+export const clearCookie = () => ({ name: COOKIE, value: "", httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1", path: "/", maxAge: 0, ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {}) });
 export async function destroySession(token?: string) { if (token) await db().prepare("DELETE FROM sessions WHERE token_hash=?").run(sha(token)); }
 
 async function byToken(token?: string): Promise<User | null> {

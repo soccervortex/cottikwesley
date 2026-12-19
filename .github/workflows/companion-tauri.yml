@@ -1,0 +1,12 @@
+name: Companion core tests
+on:
+  workflow_dispatch:
+  push:
+    paths: ["companion-tauri/core/**", ".github/workflows/companion-tauri.yml"]
+jobs:
+  core:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test -p mp-core --manifest-path companion-tauri/Cargo.toml

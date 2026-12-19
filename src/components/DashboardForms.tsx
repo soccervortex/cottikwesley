@@ -30,10 +30,10 @@ export function EditModForm({ m }: { m: { slug: string; name: string; summary: s
     <p role="status" className={`sm:col-span-2 text-sm ${ok ? "text-dl2" : "text-red-300"}`}>{msg}</p>
     <div className="flex gap-3 sm:col-span-2"><button className="btn">Save changes</button><button type="button" onClick={del} className="btn-ghost !border-red-500/40 !text-red-300">Delete mod</button></div></form>);
 }
-export function SettingsForm({ bio, github = "" }: { bio: string; github?: string }) {
+export function SettingsForm({ bio, github = "", paypal = "" }: { bio: string; github?: string; paypal?: string }) {
   const [msg, setMsg] = useState("");
-  return (<form onSubmit={async (e) => { e.preventDefault(); const res = await call("/api/v1/me", "PATCH", { bio: new FormData(e.currentTarget).get("bio"), github: new FormData(e.currentTarget).get("github") }); setMsg(res.ok ? "Saved." : res.data.error || "Failed"); }} className="panel space-y-4 p-5">
-    <div><label htmlFor="bio" className={lab}>Bio</label><textarea id="bio" name="bio" rows={3} maxLength={300} defaultValue={bio} className="input !h-auto py-2" /></div><div><label htmlFor="gh" className={lab}>GitHub link</label><input id="gh" name="github" defaultValue={github} placeholder="https://github.com/name" className="input" /></div><p role="status" className="text-sm text-dl2">{msg}</p><button className="btn">Save</button></form>);
+  return (<form onSubmit={async (e) => { e.preventDefault(); const res = await call("/api/v1/me", "PATCH", { bio: new FormData(e.currentTarget).get("bio"), github: new FormData(e.currentTarget).get("github"), paypal: new FormData(e.currentTarget).get("paypal") }); setMsg(res.ok ? "Saved." : res.data.error || "Failed"); }} className="panel space-y-4 p-5">
+    <div><label htmlFor="bio" className={lab}>Bio</label><textarea id="bio" name="bio" rows={3} maxLength={300} defaultValue={bio} className="input !h-auto py-2" /></div><div><label htmlFor="gh" className={lab}>GitHub link</label><input id="gh" name="github" defaultValue={github} placeholder="https://github.com/name" className="input" /></div><div><label htmlFor="pp" className={lab}>PayPal.me link for tips (optional)</label><input id="pp" name="paypal" defaultValue={paypal} placeholder="https://paypal.me/yourname" className="input" /></div><p role="status" className="text-sm text-dl2">{msg}</p><button className="btn">Save</button></form>);
 }
 export function ModerateButtons({ slug }: { slug: string }) {
   const r = useRouter();

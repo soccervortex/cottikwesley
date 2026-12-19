@@ -7,7 +7,7 @@
 - Owner share: add the owner's personal payout bank account (individual account) in the Stripe dashboard on the platform account and set its payout schedule to monthly. Not done by code and not verified.
 
 ## Switch
-`connectEnabled()` and `stripeEnabled()` both require `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PLUS` and `STRIPE_WEBHOOK_SECRET`. Without all three, no checkout, onboarding or transfer can happen.
+`connectEnabled()` needs `STRIPE_SECRET_KEY`. `stripeEnabled()` (Plus checkout) needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; `STRIPE_PRICE_PLUS` is optional (without it a 5 EUR monthly price is created inline). See `docs/MONETIZATION-SETUP.md`.
 
 ## Verified against Stripe docs (docs.stripe.com/connect/express-accounts, read 2026-12-15)
 - Platforms in the Netherlands can create Express accounts.

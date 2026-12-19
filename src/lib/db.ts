@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
 import { Database, type Exec } from "./pg";
-import { loadCatalog } from "./catalog";
+import { purgeImported, seedGames } from "./bootstrap";
+import { DATA_DIR } from "./paths";
 
 /** Uploaded files and icons live under DATA_DIR (optional, default ./.data). The database itself is PostgreSQL (DATABASE_URL). */
-export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), ".data"));
+export { DATA_DIR };
 export const FILES_DIR = path.join(DATA_DIR, "files");
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 /** Temporary local copies of externally hosted mod files, fetched on demand so a checksum can be
@@ -112,6 +113,28 @@ CREATE TABLE IF NOT EXISTS sync_queue(id ${ID}, user_id INTEGER NOT NULL REFEREN
   created_at ${NOW}, updated_at ${NOW});
 CREATE INDEX IF NOT EXISTS sync_queue_user ON sync_queue(user_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS sync_queue_open ON sync_queue(user_id, mod_id, COALESCE(device_id,0)) WHERE status IN ('queued','delivered');
+ALTER TABLE users ADD COLUMN IF NOT EXISTS early_creator INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS paypal_url TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS early_creators(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, pitch TEXT NOT NULL DEFAULT '', links TEXT NOT NULL DEFAULT '',
+  games TEXT NOT NULL DEFAULT '[]', original_work INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'applied', created_at ${NOW});
+ALTER TABLE versions ADD COLUMN IF NOT EXISTS scan_status TEXT NOT NULL DEFAULT 'clean';
+CREATE TABLE IF NOT EXISTS version_scans(version_id INTEGER PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending',
+  level TEXT NOT NULL DEFAULT 'none', sha256 TEXT NOT NULL DEFAULT '', file_type TEXT NOT NULL DEFAULT '', static_findings TEXT NOT NULL DEFAULT '[]',
+  vt_state TEXT NOT NULL DEFAULT 'skipped', vt_malicious INTEGER NOT NULL DEFAULT 0, vt_suspicious INTEGER NOT NULL DEFAULT 0, vt_engines INTEGER NOT NULL DEFAULT 0, vt_link TEXT NOT NULL DEFAULT '',
+  clamav TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0, started_at ${NOW}, finished_at TEXT);
+CREATE TABLE IF NOT EXISTS version_deps(version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE, dep_mod_id INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'required', range TEXT NOT NULL DEFAULT '*', PRIMARY KEY(version_id, dep_mod_id, kind));
+CREATE TABLE IF NOT EXISTS stripe_events(id TEXT PRIMARY KEY, type TEXT NOT NULL, received_at ${NOW});
+CREATE TABLE IF NOT EXISTS tips(id ${ID}, creator_id INTEGER NOT NULL REFERENCES users(id), from_user INTEGER REFERENCES users(id), cents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'eur', stripe_session TEXT UNIQUE, status TEXT NOT NULL DEFAULT 'pending', created_at ${NOW});
+CREATE TABLE IF NOT EXISTS bounties(id ${ID}, requester_id INTEGER NOT NULL REFERENCES users(id), game_slug TEXT NOT NULL REFERENCES games(slug), title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', claimed_by INTEGER REFERENCES users(id), mod_id INTEGER REFERENCES mods(id) ON DELETE SET NULL,
+  created_at ${NOW}, updated_at ${NOW}, delivered_at TEXT, paid_at TEXT);
+CREATE TABLE IF NOT EXISTS bounty_pledges(id ${ID}, bounty_id INTEGER NOT NULL REFERENCES bounties(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id),
+  cents INTEGER NOT NULL, stripe_session TEXT UNIQUE, payment_intent TEXT, status TEXT NOT NULL DEFAULT 'pending', transfer_id TEXT, created_at ${NOW});
+CREATE INDEX IF NOT EXISTS bounty_pledges_b ON bounty_pledges(bounty_id, status);
+CREATE TABLE IF NOT EXISTS modpacks(id ${ID}, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, game_slug TEXT NOT NULL REFERENCES games(slug),
+  items TEXT NOT NULL DEFAULT '[]', updated_at ${NOW}, UNIQUE(user_id, name));
 `;
 
 type G = { __db?: Database; __catalog?: Promise<unknown> };
@@ -167,8 +190,8 @@ function open(): Database {
   const url = process.env.DATABASE_URL?.trim();
   if (!url && process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") console.error("[modplatform] WARNING: DATABASE_URL is not set in production. Accounts and sessions are stored in a local folder that is lost on redeploy. Set DATABASE_URL to PostgreSQL.");
   const d = url ? makePg(url) : makeLite();
-  // Fill the catalog in the background (idempotent, locked, skipped when nothing changed). Not during `next build`.
-  if (process.env.NEXT_PHASE !== "phase-production-build") g.__catalog = loadCatalog(d).then((r) => { if (r) console.log(`[modplatform] catalog loaded: ${r.games} games, ${r.mods} mods`); }).catch((e) => console.error("[modplatform] catalog load failed:", e));
+  // Seed first class games and run the one time purge of scraped content (backup first). Not during `next build`.
+  if (process.env.NEXT_PHASE !== "phase-production-build") g.__catalog = (async () => { await seedGames(d); const r = await purgeImported(d); if (r) console.log(`[modplatform] removed imported content: ${r.mods} mods, ${r.users} creators`); (await import("./scan")).resumeScans().catch(() => {}); })().catch((e) => console.error("[modplatform] bootstrap failed:", e));
   return d;
 }
 

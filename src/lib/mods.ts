@@ -5,8 +5,10 @@ import { db, UPLOAD_DIR } from "./db";
 import { slugify, uniqueSlug } from "./queries";
 import { CATEGORIES } from "./types";
 import { cleanFileName } from "./filecheck";
+import { runScan } from "./scan";
+import { saveVersionDeps } from "./deps";
 
-export type VersionInput = { version: string; channel?: string; gameVersions: string[]; loaders: string[]; changelog?: string; uploadId: string };
+export type VersionInput = { version: string; channel?: string; gameVersions: string[]; loaders: string[]; changelog?: string; uploadId: string; dependencies?: { slug: string; kind?: string; range?: string }[] };
 
 export async function validateGameLists(gameSlug: string, gv: string[], loaders: string[]) {
   const g = await db().prepare("SELECT loaders,versions FROM games WHERE slug=?").get(gameSlug) as { loaders: string; versions: string } | undefined;
@@ -18,7 +20,7 @@ export async function validateGameLists(gameSlug: string, gv: string[], loaders:
 }
 
 /** Attach an uploaded (scanned, unused) file to a mod as a new version. Returns an error string or the version id. */
-export async function addVersion(modId: number, userId: number, v: VersionInput, staff = false): Promise<{ error: string } | { id: number }> {
+export async function addVersion(modId: number, userId: number, v: VersionInput, staff = false): Promise<{ error: string } | { id: number; scanStatus: string }> {
   const d = db();
   const mod = await d.prepare("SELECT game_slug,author_id FROM mods WHERE id=?").get(modId) as { game_slug: string; author_id: number } | undefined;
   if (!mod) return { error: "Mod not found" };
@@ -35,10 +37,16 @@ export async function addVersion(modId: number, userId: number, v: VersionInput,
   const r = await d.tx(async () => {
     await d.prepare("UPDATE uploads SET used=1 WHERE id=?").run(v.uploadId);
     await d.prepare("UPDATE mods SET updated_at=datetime('now') WHERE id=?").run(modId);
-    return (await d.prepare("INSERT INTO versions(mod_id,version,channel,game_versions,loaders,changelog,file_path,file_name,size,sha256,scan) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
-      .run(modId, ver, channel, JSON.stringify(v.gameVersions), JSON.stringify(v.loaders), (v.changelog || "").slice(0, 5000), up.path, up.file_name, up.size, up.sha256, up.scan)).lastInsertRowid;
-  });
-  return { id: Number(r) };
+    const id = Number((await d.prepare("INSERT INTO versions(mod_id,version,channel,game_versions,loaders,changelog,file_path,file_name,size,sha256,scan,scan_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')")
+      .run(modId, ver, channel, JSON.stringify(v.gameVersions), JSON.stringify(v.loaders), (v.changelog || "").slice(0, 5000), up.path, up.file_name, up.size, up.sha256, up.scan)).lastInsertRowid);
+    await d.prepare("INSERT INTO version_scans(version_id) VALUES(?)").run(id);
+    const de = await saveVersionDeps(id, modId, mod.game_slug, v.dependencies || []);
+    if (de) throw new Error("DEP:" + de);
+    return id;
+  }).catch((e: unknown) => (e instanceof Error && e.message.startsWith("DEP:") ? e.message.slice(4) : Promise.reject(e)));
+  if (typeof r === "string") return { error: r };
+  void runScan(r); // uploads stay hidden until this finishes (clean) or staff review it
+  return { id: r, scanStatus: "pending" };
 }
 
 export async function createMod(authorId: number, f: { name: string; summary: string; description: string; category: string; game: string; license?: string; source_url?: string; issues_url?: string; premium?: boolean }, trusted: boolean): Promise<{ error: string } | { id: number; slug: string; status: string }> {

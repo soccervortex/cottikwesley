@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ModPlatform Companion",
+  "version": "0.1.0",
+  "identifier": "xyz.modplatform.companion",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "ModPlatform Companion", "width": 900, "height": 620, "minWidth": 640, "minHeight": 420 }],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" }
+  },
+  "bundle": { "active": true, "targets": ["nsis", "deb", "appimage"], "icon": [] }
+}

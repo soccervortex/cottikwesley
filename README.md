@@ -6,23 +6,22 @@ A game mod platform: accounts, uploads with versions and loaders, server side se
 ```
 npm install
 npm run dev            # http://localhost:3000
-npm run import         # optional: refetch real mods and images from the sources into data/catalog.json and public/media
-npm run import:load    # load data/catalog.json into the database (also happens automatically on first start)
+npm test               # unit tests
+npm run smoke          # end to end smoke test on a temp database
 npm run build && npm start
 ```
 Requires Node 20+. The database is PostgreSQL (`DATABASE_URL`). Without `DATABASE_URL` the app falls back to an embedded local PostgreSQL (PGlite, development only, stored in `DATA_DIR/pgdata`). See `docs/env.md`.
 
-## Real catalog
-`data/catalog.json` and `public/media` are committed, so a fresh deploy starts with 10 real games and about 250 real mods. The database loads the catalog on start and reloads it when the file changes (sample content from older versions is removed, accounts and site-side counters are kept).
-`npm run import [game ...]` rebuilds the catalog. Sources: Modrinth API (Minecraft), uMod JSON search (Rust), Steam Workshop (Garry's Mod, Terraria via tModLoader), the GitHub API with topic searches (Skyrim, Fallout 4, Stardew Valley, Cyberpunk 2077, The Sims 4, Baldur's Gate 3). It needs network, the `gh` CLI logged in, and sends a `modplatform-importer` User-Agent. Every mod keeps its origin link, author and license; the Download button counts on this site and redirects to the original file or page.
+## Content policy
+The platform lists only mods uploaded by their creators (see the Early Creator Program at `/early-creators`). Scraped or imported catalogs were removed; the old export is kept outside the repository. Games are seeded from `src/lib/bootstrap.ts`. On first start an existing database is cleaned once (`purgeImported`), with a JSON backup in `DATA_DIR/backups`.
 
 ## Deploying on StrataHost
 I could not find a StrataHost Dockerfile, volume list or panel docs in this repository or on this machine, so the following is **not verified against StrataHost** and must be checked in the StrataHost panel:
 1. Set `DATABASE_URL` (PostgreSQL connection string, the StrataHost `modplatform-db` server). Accounts, favorites, claims, comments and the sync queue live there and survive redeploys. Tables are created automatically and idempotently at startup.
-2. The catalog (`data/catalog.json`, `data/catalog/*.json`) is loaded into PostgreSQL at startup in the background (about 10k mods, 538 games, first load takes about a minute) and skipped when the files did not change.
+2. Games are seeded from code at startup. Uploads are scanned in the background (see `docs/SECURITY-SCANNING.md`).
 3. Set the env vars in `docs/env.md` in the panel (never commit them). Start command: `npm run build && npm start` (or `next start -p $PORT`).
-4. After deploying open `/api/v1/health`: `{"ok":true,"database":"postgres","catalogMods":10902,...}`.
-5. `data/catalog*.json` and `public/media` come from the repository. On start the catalog is only merged into the database: it updates imported mods and deletes only sample rows (`is_seed=1`). Accounts, user uploads, comments, ratings and follows are never touched (checked by `npm run check`).
+4. After deploying open `/api/v1/health`: `{"ok":true,"database":"postgres","catalogMods":0,...}`.
+5. Domain: set `NEXT_PUBLIC_SITE_URL` (also as build arg). Moving to a new domain: `MIGRATIE-DOMEIN.md`.
 6. Put the site behind HTTPS; the session cookie is `Secure` in production and HSTS is sent. Rate limits use the last `X-Forwarded-For` entry, so the app must sit behind exactly one trusted reverse proxy.
 
 ### Environment variables
@@ -68,21 +67,8 @@ Auth: `POST /auth/register|login|logout|forgot|reset|verify|resend`, `GET /auth/
 `RESEARCH.md` (competitor notes), `PLAN.md` (features and data model), `DESIGN.md` (visual system).
 
 
-## Batch import (big catalog)
-The catalog is split: `data/catalog.json` (base) plus one part file per game in `data/catalog/<game>.json`. The app merges them on start (parts win) and never deletes accounts, uploads or comments.
-
-**Batch files** (`.jsonl`, one record per line with `"type": "game" | "creator" | "mod"`, or `.json` with `games`, `creators`, `mods` arrays). Schema and rules: `data/batch/examples/template.json` and `scripts/batch/schema.ts`. Every mod needs `origin`, `originId`, `originUrl`, `author` (name and profile url), `license`, at least one version with an https `externalUrl`. Images may be https URLs: the importer downloads them as small webp (icon 192px, gallery 800px, avatar 96px). Example: `data/batch/examples/example.jsonl`.
-
-```
-npm run batch:import data/batch/generated      # file or folder: validate, dedupe, write data/catalog, report
-npm run batch:import file.jsonl --dry          # validate only
-npm run batch:split big.jsonl --size 200       # split into parts; run the import on the folder
-npm run batch:import data/batch/big.parts      # rerun after an interruption: finished records are skipped (--fresh ignores progress)
-npm run import:load                            # load into the database (also automatic on app start)
-```
-Duplicates (same `origin` + `originId`) update in place, identical records count as unchanged. Nothing is ever removed.
-
-**Fetching real data (fast path)**: `npm run fetch` runs all sources in parallel (Steam Workshop games from the store list "has Steam Workshop", Modrinth via bulk endpoints, GitHub topics per game, Factorio mod portal API, uMod) with per-host rate limits, retries with backoff and an on-disk response cache in `data/cache` (not committed). Options: `--only steam,modrinth,github,factorio,umod`, `--steam-apps N`, `--modrinth N`, `--github N`, `--fresh` (ignore the cache and rewrite the output files). A rerun resumes: cached responses and records already written are skipped. Thunderstore data (`data/batch/generated/thunderstore.jsonl`) is imported as origin `thunderstore` with link, author and license note per mod. The importer downloads images 32 at a time. `--fresh` on `batch:import` re-processes only the files you pass, other progress is kept. Not used: Nexus Mods (API needs a personal key and its terms forbid scraping), CurseForge (key required).
+## Overhaul docs
+`ROADMAP-OVERHAUL.md` (tasks and status), `MIGRATIE-DOMEIN.md`, `docs/MONETIZATION-SETUP.md` (Stripe, tips, bounties), `docs/SECURITY-SCANNING.md`, `companion-tauri/README.md`.
 
 ## Payouts and claims
 - Stripe Connect Express payouts: see `docs/PAYOUTS.md`. All payment code stays off until `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PLUS` and `STRIPE_WEBHOOK_SECRET` are all set.
