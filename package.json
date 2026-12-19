@@ -6,17 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "tsx --test tests/*.test.ts",
     "companion:build": "cargo build --manifest-path companion-rs/Cargo.toml --release",
-    "lint": "tsc --noEmit",
-    "import": "tsx scripts/import/index.ts",
-    "check": "tsx scripts/check.ts",
-    "audit:images": "tsx scripts/audit-images.ts",
-    "batch:import": "tsx scripts/batch/import.ts",
-    "fetch": "tsx scripts/batch/fetch.ts",
-    "batch:repair": "tsx scripts/batch/repair.ts",
-    "batch:split": "tsx scripts/batch/split.ts",
-    "bulk": "tsx scripts/import/bulk.ts",
-    "import:load": "tsx scripts/import/load.ts"
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

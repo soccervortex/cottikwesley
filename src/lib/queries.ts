@@ -76,6 +76,7 @@ export const listGames = (): Promise<(Game & { mods: number; downloads: number }
 });
 export const gameBySlug = async (slug: string) => (await listGames()).find((g) => g.slug === slug.toLowerCase()) ?? null;
 
+/** Real database metrics. `show` flags tell the UI which counters are past the organic-volume threshold (STATS_MIN_*). */
 export const siteStats = () => memo("stats", 60_000, async () => await db().prepare(`SELECT (SELECT COUNT(*) FROM mods WHERE status='approved') AS mods,
     (SELECT COALESCE(SUM(downloads),0) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.status='approved') AS downloads,
     (SELECT COUNT(DISTINCT author_id) FROM mods WHERE status='approved') AS creators,

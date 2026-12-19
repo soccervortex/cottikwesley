@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   openGraph: { type: "website", url: "/", siteName: "ModPlatform", title: "ModPlatform: discover and share game mods", description: "Fast, scanned and creator friendly game mods.", locale: "en_US", images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: "ModPlatform" }] },
   twitter: { card: "summary_large_image", title: "ModPlatform: discover and share game mods", description: "Fast, scanned and creator friendly game mods." },
 };
-const nav = [["/games", "Games"], ["/mods", "Browse"], ["/creators", "Creators"], ["/premium", "Premium"]];
+const nav = [["/games", "Games"], ["/mods", "Browse"], ["/creators", "Creators"], ["/bounties", "Bounties"], ["/premium", "Plus"]];
 export const dynamic = "force-dynamic";
 export default async function Root({ children }: { children: React.ReactNode }) {
   const [user, games] = await Promise.all([getUser(), listGames()]);
