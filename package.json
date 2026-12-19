@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
+    "smoke": "tsx scripts/smoke.ts",
     "companion:build": "cargo build --manifest-path companion-rs/Cargo.toml --release",
     "lint": "tsc --noEmit"
   },
