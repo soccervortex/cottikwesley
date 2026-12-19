@@ -17,7 +17,11 @@ coverage
 tmp
 
 .data
-companion-rs
+# Companion sources and build output are not needed by the web image. Release binaries stay available
+# to /companion/download through public/downloads and companion-rs/dist (see the exceptions at the end).
+companion-rs/*
+!companion-rs/dist
+companion-tauri
 companion
 .github
 .vscode
@@ -28,3 +32,6 @@ npm-debug.log*
 *.msi
 *.dmg
 *.tar.gz
+# Release binaries served by /companion/download must be part of the web build
+!public/downloads
+!public/downloads/**

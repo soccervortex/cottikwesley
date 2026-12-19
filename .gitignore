@@ -6,3 +6,6 @@ data/batch/generated/
 data/batch/.state.json
 data/cache/
 tsconfig.tsbuildinfo
+companion-tauri/target
+companion-tauri/Cargo.lock.bak
+companion-rs/target
