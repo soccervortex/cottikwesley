@@ -15,7 +15,7 @@ export default async function Manage({ params, searchParams }: { params: { slug:
   const u = await getUser(); if (!u) redirect(`/login?next=/dashboard/mods/${params.slug}`);
   const m = await modBySlug(params.slug);
   if (!m || (m.author_id !== u.id && u.role === "user")) notFound();
-  const vs = await versionsOf(m.id), days = await dailyDownloads([m.id], 30);
+  const vs = await versionsOf(m.id, true), days = await dailyDownloads([m.id], 30);
   const row = await db().prepare("SELECT source_url,issues_url FROM mods WHERE id=?").get(m.id) as { source_url: string; issues_url: string };
   return (<div className="wrap py-10"><nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted"><Link href="/dashboard" className="hover:text-ink">Dashboard</Link> / {m.name}</nav>
     <h1 className="text-3xl">{m.name}</h1>

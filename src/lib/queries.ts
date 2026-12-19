@@ -5,10 +5,10 @@ const BASE = `SELECT m.id,m.slug,m.name,m.summary,m.category,m.game_slug,g.name 
  m.premium,m.status,m.is_seed,m.icon_file,m.license,m.created_at,m.updated_at,m.reject_reason,
  m.downloads_total AS downloads,
  COALESCE((SELECT SUM(count) FROM download_stats WHERE mod_id=m.id AND day>=date('now','-30 day')),0) AS recent,
- (SELECT version FROM versions WHERE mod_id=m.id ORDER BY id DESC LIMIT 1) AS version,
- (SELECT size FROM versions WHERE mod_id=m.id ORDER BY id DESC LIMIT 1) AS size,
- (SELECT loaders FROM versions WHERE mod_id=m.id ORDER BY id DESC LIMIT 1) AS loaders,
- (SELECT game_versions FROM versions WHERE mod_id=m.id ORDER BY id DESC LIMIT 1) AS game_versions,
+ (SELECT version FROM versions WHERE mod_id=m.id AND scan_status='clean' ORDER BY id DESC LIMIT 1) AS version,
+ (SELECT size FROM versions WHERE mod_id=m.id AND scan_status='clean' ORDER BY id DESC LIMIT 1) AS size,
+ (SELECT loaders FROM versions WHERE mod_id=m.id AND scan_status='clean' ORDER BY id DESC LIMIT 1) AS loaders,
+ (SELECT game_versions FROM versions WHERE mod_id=m.id AND scan_status='clean' ORDER BY id DESC LIMIT 1) AS game_versions,
  (SELECT COUNT(*) FROM follows WHERE mod_id=m.id) AS followers,
  (SELECT COUNT(*) FROM favorites WHERE mod_id=m.id) AS favorites,
  COALESCE((SELECT AVG(stars) FROM ratings WHERE mod_id=m.id),0) AS rating,
@@ -33,8 +33,8 @@ export async function searchMods(f: Filters = {}): Promise<{ total: number; rows
   if (f.premium) w.push("m.premium=1");
   if (f.ids) { if (!f.ids.length) return { total: 0, rows: [] }; w.push(`m.id IN (${f.ids.map(() => "?").join(",")})`); p.push(...f.ids); }
   if (f.tag) { w.push("m.tags LIKE ?"); p.push(`%"${f.tag.replace(/[%_"]/g, "")}"%`); }
-  if (f.loader) { w.push("EXISTS(SELECT 1 FROM versions v WHERE v.mod_id=m.id AND v.loaders LIKE ?)"); p.push(`%"${f.loader.replace(/[%_"]/g, "")}"%`); }
-  if (f.version) { w.push("EXISTS(SELECT 1 FROM versions v WHERE v.mod_id=m.id AND v.game_versions LIKE ?)"); p.push(`%"${f.version.replace(/[%_"]/g, "")}"%`); }
+  if (f.loader) { w.push("EXISTS(SELECT 1 FROM versions v WHERE v.mod_id=m.id AND v.scan_status='clean' AND v.loaders LIKE ?)"); p.push(`%"${f.loader.replace(/[%_"]/g, "")}"%`); }
+  if (f.version) { w.push("EXISTS(SELECT 1 FROM versions v WHERE v.mod_id=m.id AND v.scan_status='clean' AND v.game_versions LIKE ?)"); p.push(`%"${f.version.replace(/[%_"]/g, "")}"%`); }
   const where = " WHERE " + w.join(" AND ");
   const q = f.q?.trim().toLowerCase();
   const rel = q ? `CASE WHEN lower(m.name)=? THEN 0 WHEN lower(m.name) LIKE ? THEN 1 ELSE 2 END, ` : "";
@@ -58,8 +58,9 @@ export async function modById(id: number): Promise<ModRow | null> {
 export const modDescription = async (id: number) => ((await db().prepare("SELECT description FROM mods WHERE id=?").get(id)) as { description: string }).description;
 
 type RawV = Omit<VersionRow, "game_versions" | "loaders"> & { game_versions: string; loaders: string };
-export async function versionsOf(modId: number): Promise<VersionRow[]> {
-  return ((await db().prepare("SELECT * FROM versions WHERE mod_id=? ORDER BY id DESC").all(modId)) as RawV[]).map((v) => ({ ...v, game_versions: JSON.parse(v.game_versions), loaders: JSON.parse(v.loaders) }));
+/** Public view only lists versions whose scan finished clean. Pass all=true for the owner and staff. */
+export async function versionsOf(modId: number, all = false): Promise<VersionRow[]> {
+  return ((await db().prepare(`SELECT * FROM versions WHERE mod_id=?${all ? "" : " AND scan_status='clean'"} ORDER BY id DESC`).all(modId)) as RawV[]).map((v) => ({ ...v, game_versions: JSON.parse(v.game_versions), loaders: JSON.parse(v.loaders) }));
 }
 
 /** Small TTL cache for aggregates that every page shows and that change slowly. */
