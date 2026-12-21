@@ -1,10 +1,10 @@
 /** Image choices for a game from several databases. Steam and Wikimedia need no key.
- *  SteamGridDB and RAWG join in when STEAMGRIDDB_API_KEY or RAWG_API_KEY is set (both free to request). */
+ *  SteamGridDB joins in when STEAMGRIDDB_API_KEY is set (free to request). */
 import { steamArt, wikiArt } from "./game-art";
 
-export type Choice = { source: "Steam" | "Wikimedia" | "SteamGridDB" | "RAWG"; url: string };
+export type Choice = { source: "Steam" | "Wikimedia" | "SteamGridDB"; url: string };
 type Game = { name: string; steam?: number | null; wikidata?: string | null };
-const HOSTS = [/\.steamstatic\.com$/, /^upload\.wikimedia\.org$/, /^cdn2\.steamgriddb\.com$/, /^media\.rawg\.io$/];
+const HOSTS = [/\.steamstatic\.com$/, /^upload\.wikimedia\.org$/, /^cdn2\.steamgriddb\.com$/];
 
 /** Only images on the sources' own hosts are ever downloaded by the server. */
 export function isChoiceUrl(url: string) {
@@ -39,13 +39,7 @@ export async function findArt(g: Game, f: typeof fetch = fetch): Promise<Choice[
     const lists = await Promise.all(["heroes", "grids"].map((k) => get<{ data?: { url: string }[] }>(`${api}/${k}/game/${id}?nsfw=false&humor=false`, auth)));
     return lists.flatMap((l) => (l.data ?? []).slice(0, 6).map((x): Choice => ({ source: "SteamGridDB", url: x.url })));
   };
-  const rawg = async (): Promise<Choice[]> => {
-    const key = process.env.RAWG_API_KEY;
-    if (!key) return [];
-    const j = await get<{ results?: { background_image: string | null }[] }>(`https://api.rawg.io/api/games?page_size=4&search=${encodeURIComponent(g.name)}&key=${encodeURIComponent(key)}`);
-    return (j.results ?? []).flatMap((x) => (x.background_image ? [{ source: "RAWG" as const, url: x.background_image }] : []));
-  };
   // one source failing never hides the others
-  const all = await Promise.allSettled([steam(), grid(), rawg(), wiki()]);
+  const all = await Promise.allSettled([steam(), grid(), wiki()]);
   return all.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).filter((c) => isChoiceUrl(c.url));
 }
