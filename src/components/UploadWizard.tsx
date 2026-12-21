@@ -15,6 +15,7 @@ export default function UploadWizard({ games, existing, premiumEnabled }: { game
   const steps = existing ? ["File", "Version", "Publish"] : ["File", "Details", "Version", "Publish"];
   const [step, setStep] = useState(0), [file, setFile] = useState<File | null>(null), [icon, setIcon] = useState<File | null>(null);
   const [gh, setGh] = useState<Imported | null>(null);
+  const [shots, setShots] = useState<File[]>([]);
   const [pct, setPct] = useState(0), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
   const [f, setF] = useState({ name: existing?.name ?? "", game: existing?.game ?? games[0]?.slug ?? "", category: CATS[0], summary: "", description: "", license: "MIT", source_url: "", version: "1.0.0", channel: "release", changelog: "", premium: false });
   const [gv, setGv] = useState<string[]>([]), [ld, setLd] = useState<string[]>([]);
@@ -63,6 +64,7 @@ export default function UploadWizard({ games, existing, premiumEnabled }: { game
       const v = await call(`/api/v1/mods/${slug}/versions`, "POST", { version: f.version, channel: f.channel, gameVersions: gv, loaders: ld, changelog: f.changelog, uploadId: id });
       if (!v.ok) { if (!existing) await call(`/api/v1/mods/${slug}`, "DELETE"); throw new Error(v.data.error || "Could not add the version"); }
       if (icon) await fetch(`/api/v1/mods/${slug}/icon`, { method: "POST", headers: { "Content-Type": icon.type }, body: icon });
+      for (const s of shots) await fetch(`/api/v1/mods/${slug}/gallery`, { method: "POST", headers: { "Content-Type": s.type }, body: s });
       setPct(100); r.push(`/dashboard/mods/${slug}?published=1`); r.refresh();
     } catch (e) { setMsg(e instanceof Error ? e.message : "Upload failed"); setBusy(false); }
   }
@@ -86,6 +88,7 @@ export default function UploadWizard({ games, existing, premiumEnabled }: { game
         <div><label htmlFor="lic" className={lab}>License</label><select id="lic" value={f.license} onChange={(e) => upd("license", e.target.value)} className="input">{["MIT", "Apache-2.0", "GPL-3.0", "CC BY 4.0", "All rights reserved"].map((c) => <option key={c}>{c}</option>)}</select></div>
         <div><label htmlFor="src" className={lab}>Source URL (optional)</label><input id="src" type="text" inputMode="url" value={f.source_url} onChange={(e) => upd("source_url", e.target.value)} className="input" placeholder="https://github.com/owner/repo" /></div>
         <div className="sm:col-span-2"><label htmlFor="ic" className={lab}>Icon (optional, PNG/JPEG/WebP under 2 MB)</label><input id="ic" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const x = e.target.files?.[0] ?? null; setIcon(x && x.size <= 2_000_000 ? x : null); if (x && x.size > 2_000_000) setMsg("Icon is over 2 MB."); }} className="text-sm text-muted file:mr-3 file:rounded-md file:border file:border-line2 file:bg-s2 file:px-3 file:py-1.5 file:text-ink" /></div>
+        <div className="sm:col-span-2"><label htmlFor="shots" className={lab}>Screenshots (optional, up to 8, PNG/JPEG/WebP under 8 MB)</label><input id="shots" type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => { const all = [...(e.target.files ?? [])], ok = all.filter((x) => x.size <= 8 * 1024 * 1024).slice(0, 8); setShots(ok); setMsg(ok.length < all.length ? "Some images were skipped: at most 8, each under 8 MB." : ""); }} className="text-sm text-muted file:mr-3 file:rounded-md file:border file:border-line2 file:bg-s2 file:px-3 file:py-1.5 file:text-ink" /><p className="mt-1.5 text-xs text-muted">The first screenshot becomes the cover of your mod. Mods with screenshots and an icon stand out.</p></div>
         <label className={`sm:col-span-2 flex items-start gap-3 rounded-md border border-line p-3 text-sm ${premiumEnabled ? "" : "opacity-60"}`}><input type="checkbox" disabled={!premiumEnabled} checked={f.premium} onChange={(e) => upd("premium", e.target.checked)} className="mt-1" /><span><span className="font-medium text-ink">Make this a Plus mod</span><br /><span className="text-muted">{premiumEnabled ? "Only Plus members can download it. You earn from the shared pool." : "Available once payments go live. See the Premium page."}</span></span></label></div>}
       {name === "Version" && <div className="grid gap-4 sm:grid-cols-2">
         <div><label htmlFor="v" className={lab}>Version number</label><input id="v" value={f.version} onChange={(e) => upd("version", e.target.value)} className="input" /></div>
