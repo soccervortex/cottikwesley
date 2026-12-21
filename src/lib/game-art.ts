@@ -38,7 +38,7 @@ export async function refreshGameArt(d: Database, games: readonly { slug: string
     try {
       const a = g.steam ? await steamArt(g.steam, f) : await wikiArt(g.wikidata!, f);
       // a wide logo makes a poor square icon, so it never replaces an icon the game already has
-      if (a) await d.prepare(`UPDATE games SET icon=${a.icon.endsWith("?logo") ? "COALESCE(icon,?)" : "?"},banner=? WHERE slug=?`).run(a.icon, a.banner, g.slug);
+      if (a) await d.prepare(`UPDATE games SET icon=${a.icon.endsWith("?logo") ? "COALESCE(icon,?)" : "?"},banner=? WHERE slug=? AND COALESCE(banner,'') NOT LIKE '/api/v1/games/art%'`).run(a.icon, a.banner, g.slug);
     } catch (e) { console.warn(`[modplatform] no artwork for ${g.slug}:`, e instanceof Error ? e.message : e); }
   }
 }

@@ -12,6 +12,7 @@ import { mailEnabled } from "@/lib/mail";
 import { connectEnabled } from "@/lib/connect";
 import TakedownDone from "@/components/TakedownDone";
 import GameDecision from "@/components/GameDecision";
+import GameArtUpload from "@/components/GameArtUpload";
 import { ClaimDecision } from "@/components/ClaimButton";
 export const metadata: Metadata = { title: "Moderation", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function Admin() {
   const repMods = new Map<number, Awaited<ReturnType<typeof modById>>>(await Promise.all(reports.map(async (r) => [r.id, r.target_type === "mod" ? await modById(r.target_id) : null] as const)));
   const claims = await db().prepare("SELECT c.id,c.status,c.method,c.proof,c.verified_at,m.slug,m.name,u.username,(SELECT COUNT(*) FROM claim_objections o WHERE o.claim_id=c.id) AS objections FROM claims c JOIN mods m ON m.id=c.mod_id JOIN users u ON u.id=c.user_id WHERE c.status IN ('review','verified') ORDER BY c.id LIMIT 50").all() as { id: number; status: string; method: string; proof: string; verified_at: string | null; slug: string; name: string; username: string; objections: number }[];
   const scan = await scannerStatus();
+  const art = await db().prepare("SELECT slug,name,banner FROM games ORDER BY (banner IS NOT NULL), name LIMIT 300").all() as { slug: string; name: string; banner: string | null }[];
   const games = await db().prepare("SELECT slug,name,steam_id FROM games WHERE status='pending' ORDER BY name LIMIT 100").all() as { slug: string; name: string; steam_id: number | null }[];
   const takedowns = await db().prepare("SELECT * FROM takedowns WHERE status='open' ORDER BY id DESC LIMIT 50").all() as { id: number; name: string; email: string; kind: string; url: string; details: string; created_at: string }[];
   const notes: [boolean, string][] = [[scan.mode !== "up", `Malware scanning: ${scan.detail}`], [!mailEnabled(), "Email is not configured (RESEND_API_KEY or SMTP_HOST): reset and confirmation links are only written to the server log."], [!connectEnabled(), "Stripe is not configured: Plus and creator payouts are off."], [!process.env.DATA_DIR, "DATA_DIR is not set: data may be lost on redeploy."]];
@@ -29,6 +31,8 @@ export default async function Admin() {
     <div className="mt-4 space-y-2" aria-label="Setup warnings">{notes.filter(([on]) => on).map(([, t]) => <p key={t} role="status" className="rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">{t}</p>)}{scan.mode === "up" ? <p className="text-sm text-dl2">ClamAV is connected.</p> : null}</div>
     <h2 className="h2 mb-4 mt-8">Suggested games ({games.length})</h2>
     {games.length ? <ul className="space-y-3">{games.map((g) => <li key={g.slug} className="panel flex flex-wrap items-center justify-between gap-4 p-4"><span className="text-ink">{g.name} <span className="text-sm text-muted">{g.steam_id ? "Steam" : "Wikidata"}</span></span><GameDecision slug={g.slug} /></li>)}</ul> : <p className="text-muted">No games waiting.</p>}
+    <h2 className="h2 mb-4 mt-8">Game images ({art.filter((g) => !g.banner).length} missing)</h2>
+    <ul className="panel divide-y divide-line">{art.map((g) => <li key={g.slug} className="flex flex-wrap items-center justify-between gap-3 p-4"><span className="text-ink">{g.name} {g.banner ? null : <span className="chip !py-0">no image</span>}</span><GameArtUpload slug={g.slug} name={g.name} /></li>)}</ul>
     <h2 className="h2 mb-4 mt-8">Pending mods ({queue.length})</h2>
     {queue.length ? <ul className="space-y-3">{queue.map((m) => <li key={m.id} className="panel flex flex-wrap items-center justify-between gap-4 p-4"><div className="min-w-0"><Link className="font-medium text-ink hover:underline" href={`/mods/${m.slug}`}>{m.name}</Link><p className="text-sm text-muted">{m.game} · by {m.author} · {m.version ?? "no file"} · {ago(m.created_at)}</p><p className="mt-1 text-sm text-soft">{m.summary}</p></div><ModerateButtons slug={m.slug} /></li>)}</ul> : <Empty title="Queue is empty" text="New mods from first time creators appear here." />}
     <h2 className="h2 mb-4 mt-10">Open reports ({reports.length})</h2>

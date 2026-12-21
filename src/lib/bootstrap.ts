@@ -19,7 +19,7 @@ const art = (slug: string, kind: "icon" | "banner") => { const p = `/media/games
 /** Idempotent: upsert the seed games. Art is updated when a file exists, otherwise the row keeps what it had. */
 export async function seedGames(d: Database) {
   for (const g of SEED_GAMES) await d.prepare(`INSERT INTO games(slug,name,tagline,genre,hue,loaders,versions,official_url,icon,banner) VALUES(?,?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(slug) DO UPDATE SET name=excluded.name,tagline=excluded.tagline,genre=excluded.genre,hue=excluded.hue,loaders=excluded.loaders,versions=excluded.versions,official_url=excluded.official_url,icon=COALESCE(excluded.icon,games.icon),banner=COALESCE(excluded.banner,games.banner)`)
+    ON CONFLICT(slug) DO UPDATE SET name=excluded.name,tagline=excluded.tagline,genre=excluded.genre,hue=excluded.hue,loaders=excluded.loaders,versions=excluded.versions,official_url=excluded.official_url,icon=CASE WHEN games.icon LIKE '/api/v1/games/art%' THEN games.icon ELSE COALESCE(excluded.icon,games.icon) END,banner=CASE WHEN games.banner LIKE '/api/v1/games/art%' THEN games.banner ELSE COALESCE(excluded.banner,games.banner) END`)
     .run(g.slug, g.name, g.tagline, g.genre, g.hue, JSON.stringify(g.loaders), JSON.stringify(g.versions), g.official, art(g.slug, "icon"), art(g.slug, "banner"));
   for (const g of SEED_GAMES) if (g.steam) await d.prepare("UPDATE games SET steam_id=? WHERE slug=? AND steam_id IS NULL").run(g.steam, g.slug);
   for (const g of SEED_GAMES) if (g.wikidata) await d.prepare("UPDATE games SET wikidata_id=? WHERE slug=? AND wikidata_id IS NULL").run(g.wikidata, g.slug);
