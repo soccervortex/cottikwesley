@@ -64,8 +64,11 @@ export default function UploadWizard({ games, existing, premiumEnabled }: { game
       const v = await call(`/api/v1/mods/${slug}/versions`, "POST", { version: f.version, channel: f.channel, gameVersions: gv, loaders: ld, changelog: f.changelog, uploadId: id });
       if (!v.ok) { if (!existing) await call(`/api/v1/mods/${slug}`, "DELETE"); throw new Error(v.data.error || "Could not add the version"); }
       if (icon) await fetch(`/api/v1/mods/${slug}/icon`, { method: "POST", headers: { "Content-Type": icon.type }, body: icon });
-      for (const s of shots) await fetch(`/api/v1/mods/${slug}/gallery`, { method: "POST", headers: { "Content-Type": s.type }, body: s });
-      setPct(100); r.push(`/dashboard/mods/${slug}?published=1`); r.refresh();
+      const skipped: string[] = [];
+      for (const s of shots) { const g = await fetch(`/api/v1/mods/${slug}/gallery`, { method: "POST", headers: { "Content-Type": s.type }, body: s }); if (!g.ok) skipped.push(`${s.name}: ${(await g.json().catch(() => ({}))).error || "failed"}`); }
+      setPct(100);
+      if (skipped.length) { setMsg(`Your mod is published, but some screenshots were skipped (${skipped.join("; ")}). You can add them in your dashboard.`); await new Promise((ok) => setTimeout(ok, 4000)); }
+      r.push(`/dashboard/mods/${slug}?published=1`); r.refresh();
     } catch (e) { setMsg(e instanceof Error ? e.message : "Upload failed"); setBusy(false); }
   }
   return (<div className="mx-auto max-w-2xl">
