@@ -72,7 +72,7 @@ async function memo<T>(key: string, ttlMs: number, f: () => Promise<T>): Promise
 export const listGames = (): Promise<(Game & { mods: number; downloads: number })[]> => memo("games", 60_000, async () => {
   const rows = (await db().prepare(`SELECT g.*,COALESCE(s.mods,0) AS mods,COALESCE(s.downloads,0) AS downloads FROM games g
     LEFT JOIN (SELECT m.game_slug,COUNT(DISTINCT m.id) AS mods,SUM(v.downloads) AS downloads FROM mods m LEFT JOIN versions v ON v.mod_id=m.id WHERE m.status='approved' GROUP BY m.game_slug) s ON s.game_slug=g.slug
-    ORDER BY downloads DESC, g.name`).all()) as (Omit<Game, "loaders" | "versions"> & { loaders: string; versions: string; mods: number; downloads: number })[];
+    WHERE g.status='approved' ORDER BY downloads DESC, g.name`).all()) as (Omit<Game, "loaders" | "versions"> & { loaders: string; versions: string; mods: number; downloads: number })[];
   return rows.map((r) => ({ ...r, loaders: JSON.parse(r.loaders), versions: JSON.parse(r.versions) }));
 });
 export const gameBySlug = async (slug: string) => (await listGames()).find((g) => g.slug === slug.toLowerCase()) ?? null;
@@ -81,7 +81,7 @@ export const gameBySlug = async (slug: string) => (await listGames()).find((g) =
 export const siteStats = () => memo("stats", 60_000, async () => await db().prepare(`SELECT (SELECT COUNT(*) FROM mods WHERE status='approved') AS mods,
     (SELECT COALESCE(SUM(downloads),0) FROM versions v JOIN mods m ON m.id=v.mod_id WHERE m.status='approved') AS downloads,
     (SELECT COUNT(DISTINCT author_id) FROM mods WHERE status='approved') AS creators,
-    (SELECT COUNT(*) FROM games) AS games`).get() as { mods: number; downloads: number; creators: number; games: number });
+    (SELECT COUNT(*) FROM games WHERE status='approved') AS games`).get() as { mods: number; downloads: number; creators: number; games: number });
 
 export type Creator = { avatar_url: string | null; external_url: string; id: number; username: string; bio: string; hue: number; created_at: string; mods: number; downloads: number; followers: number; is_seed: number };
 export const creators = (limit = 50): Promise<Creator[]> => memo("creators" + limit, 60_000, async () => await db().prepare(`SELECT u.id,u.username,u.bio,u.hue,u.created_at,u.is_seed,u.avatar_url,u.external_url,

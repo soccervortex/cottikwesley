@@ -41,8 +41,8 @@ export async function POST(req: NextRequest) {
     if (!scan.clean) return json({ id, size: buf.length, scan, error: "Rejected by the malware scan: " + scan.result, status: "rejected" }, 422);
     const sha = await saveUploadRecord(id, u.id, filename, buf, scan.result);
     if (p.get("draft")) return json({ id, size: buf.length, sha256: sha, fileName: filename, scan, status: "uploaded" }, 201);
-    const g = await db().prepare("SELECT slug,loaders,versions FROM games WHERE slug=?").get((p.get("game") || "").toLowerCase()) as { slug: string; loaders: string; versions: string } | undefined
-      ?? await db().prepare("SELECT slug,loaders,versions FROM games ORDER BY slug LIMIT 1").get() as { slug: string; loaders: string; versions: string };
+    const g = await db().prepare("SELECT slug,loaders,versions FROM games WHERE status='approved' AND slug=?").get((p.get("game") || "").toLowerCase()) as { slug: string; loaders: string; versions: string } | undefined
+      ?? await db().prepare("SELECT slug,loaders,versions FROM games WHERE status='approved' ORDER BY slug LIMIT 1").get() as { slug: string; loaders: string; versions: string };
     const name = (p.get("name") || filename.replace(/\.[^.]+$/, "") || "Untitled").slice(0, 80);
     const m = await createMod(u.id, { name, summary: p.get("summary") || "", description: "", category: p.get("category") || "Utility", game: g.slug }, u.role === "admin" && u.username !== "api");
     if ("error" in m) return fail(m.error);

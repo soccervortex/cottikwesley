@@ -11,7 +11,7 @@ import { saveVersionDeps } from "./deps";
 export type VersionInput = { version: string; channel?: string; gameVersions: string[]; loaders: string[]; changelog?: string; uploadId: string; dependencies?: { slug: string; kind?: string; range?: string }[] };
 
 export async function validateGameLists(gameSlug: string, gv: string[], loaders: string[]) {
-  const g = await db().prepare("SELECT loaders,versions FROM games WHERE slug=?").get(gameSlug) as { loaders: string; versions: string } | undefined;
+  const g = await db().prepare("SELECT loaders,versions FROM games WHERE status='approved' AND slug=?").get(gameSlug) as { loaders: string; versions: string } | undefined;
   if (!g) return "Unknown game";
   const L: string[] = JSON.parse(g.loaders), V: string[] = JSON.parse(g.versions);
   if (!gv.length || gv.some((x) => !V.includes(x))) return "Pick at least one valid game version";
@@ -53,7 +53,7 @@ export async function createMod(authorId: number, f: { name: string; summary: st
   const d = db();
   if (f.name.length < 3) return { error: "Name needs at least 3 characters" };
   if (!(CATEGORIES as readonly string[]).includes(f.category)) return { error: "Unknown category" };
-  if (!(await d.prepare("SELECT 1 FROM games WHERE slug=?").get(f.game))) return { error: "Unknown game" };
+  if (!(await d.prepare("SELECT 1 FROM games WHERE status='approved' AND slug=?").get(f.game))) return { error: "Unknown game" };
   const slug = await uniqueSlug(f.name);
   const status = trusted || (await d.prepare("SELECT 1 FROM mods WHERE author_id=? AND status='approved' LIMIT 1").get(authorId)) ? "approved" : "pending";
   const id = (await d.prepare("INSERT INTO mods(slug,name,summary,description,category,game_slug,author_id,license,source_url,issues_url,premium,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")

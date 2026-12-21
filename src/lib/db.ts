@@ -47,6 +47,11 @@ CREATE TABLE IF NOT EXISTS mods(
   origin_url TEXT NOT NULL DEFAULT '', origin_author TEXT NOT NULL DEFAULT '', origin_author_url TEXT NOT NULL DEFAULT '',
   origin_downloads INTEGER NOT NULL DEFAULT 0, origin_followers INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, downloads_total INTEGER NOT NULL DEFAULT 0);
 ALTER TABLE mods ADD COLUMN IF NOT EXISTS downloads_total INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved';
+ALTER TABLE games ADD COLUMN IF NOT EXISTS steam_id INTEGER;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS wikidata_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS games_steam ON games(steam_id);
+CREATE UNIQUE INDEX IF NOT EXISTS games_wikidata ON games(wikidata_id);
 CREATE INDEX IF NOT EXISTS mods_downloads ON mods(status, downloads_total DESC);
 CREATE INDEX IF NOT EXISTS mods_game ON mods(game_slug, status);
 CREATE INDEX IF NOT EXISTS mods_author ON mods(author_id, status);
@@ -191,7 +196,7 @@ function open(): Database {
   if (!url && process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") console.error("[modplatform] WARNING: DATABASE_URL is not set in production. Accounts and sessions are stored in a local folder that is lost on redeploy. Set DATABASE_URL to PostgreSQL.");
   const d = url ? makePg(url) : makeLite();
   // Seed first class games and run the one time purge of scraped content (backup first). Not during `next build`.
-  if (process.env.NEXT_PHASE !== "phase-production-build") g.__catalog = (async () => { await seedGames(d); const r = await purgeImported(d); if (r) console.log(`[modplatform] removed imported content: ${r.mods} mods, ${r.users} creators`); (await import("./scan")).resumeScans().catch(() => {}); })().catch((e) => console.error("[modplatform] bootstrap failed:", e));
+  if (process.env.NEXT_PHASE !== "phase-production-build") g.__catalog = (async () => { await seedGames(d); void import("./game-art").then(async (a) => a.refreshGameArt(d, (await d.prepare("SELECT slug,steam_id AS steam FROM games WHERE steam_id IS NOT NULL").all()) as { slug: string; steam: number }[])).catch(() => {}); const r = await purgeImported(d); if (r) console.log(`[modplatform] removed imported content: ${r.mods} mods, ${r.users} creators`); (await import("./scan")).resumeScans().catch(() => {}); })().catch((e) => console.error("[modplatform] bootstrap failed:", e));
   return d;
 }
 
