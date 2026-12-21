@@ -196,7 +196,7 @@ function open(): Database {
   if (!url && process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") console.error("[modplatform] WARNING: DATABASE_URL is not set in production. Accounts and sessions are stored in a local folder that is lost on redeploy. Set DATABASE_URL to PostgreSQL.");
   const d = url ? makePg(url) : makeLite();
   // Seed first class games and run the one time purge of scraped content (backup first). Not during `next build`.
-  if (process.env.NEXT_PHASE !== "phase-production-build") g.__catalog = (async () => { await seedGames(d); void import("./game-art").then(async (a) => a.refreshGameArt(d, (await d.prepare("SELECT slug,steam_id AS steam FROM games WHERE steam_id IS NOT NULL").all()) as { slug: string; steam: number }[])).catch(() => {}); const r = await purgeImported(d); if (r) console.log(`[modplatform] removed imported content: ${r.mods} mods, ${r.users} creators`); (await import("./scan")).resumeScans().catch(() => {}); })().catch((e) => console.error("[modplatform] bootstrap failed:", e));
+  if (process.env.NEXT_PHASE !== "phase-production-build") g.__catalog = (async () => { await seedGames(d); void import("./game-art").then(async (a) => a.refreshGameArt(d, (await d.prepare("SELECT slug,steam_id AS steam,wikidata_id AS wikidata FROM games WHERE steam_id IS NOT NULL OR wikidata_id IS NOT NULL").all()) as { slug: string; steam: number | null; wikidata: string | null }[])).catch(() => {}); const r = await purgeImported(d); if (r) console.log(`[modplatform] removed imported content: ${r.mods} mods, ${r.users} creators`); (await import("./scan")).resumeScans().catch(() => {}); })().catch((e) => console.error("[modplatform] bootstrap failed:", e));
   return d;
 }
 

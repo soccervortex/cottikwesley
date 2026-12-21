@@ -24,6 +24,6 @@ const headers = [
 export default {
   experimental: { serverComponentsExternalPackages: ["sharp", "pg", "@electric-sql/pglite"], instrumentationHook: true },
   poweredByHeader: false,
-  images: { formats: ["image/webp"], minimumCacheTTL: 86400, remotePatterns: [{ protocol: "https", hostname: "**.steamstatic.com" }] },
+  images: { formats: ["image/webp"], minimumCacheTTL: 86400, remotePatterns: [{ protocol: "https", hostname: "**.steamstatic.com" }, { protocol: "https", hostname: "upload.wikimedia.org" }] },
   async headers() { return [{ source: "/:path*", headers }]; },
 };

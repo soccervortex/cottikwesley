@@ -5,7 +5,7 @@ import { DATA_DIR } from "./paths";
 
 /** First class games. Seeded from code (no scraped catalog). Loaders and versions drive upload validation and filters. */
 export const SEED_GAMES = [
-  { slug: "minecraft", name: "Minecraft", tagline: "Java Edition mods, modpacks and tools.", genre: "Sandbox", hue: 140, loaders: ["Fabric", "Forge", "NeoForge", "Quilt"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5"], official: "https://www.minecraft.net" },
+  { slug: "minecraft", wikidata: "Q49740", name: "Minecraft", tagline: "Java Edition mods, modpacks and tools.", genre: "Sandbox", hue: 140, loaders: ["Fabric", "Forge", "NeoForge", "Quilt"], versions: ["1.21.4", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5"], official: "https://www.minecraft.net" },
   { slug: "hollow-knight-silksong", steam: 1030300, name: "Hollow Knight: Silksong", tagline: "BepInEx mods for Hornet's journey.", genre: "Metroidvania", hue: 350, loaders: ["BepInEx"], versions: ["Latest", "Previous", "Beta"], official: "https://hollowknightsilksong.com" },
   { slug: "repo", steam: 3241660, name: "R.E.P.O.", tagline: "Co-op horror mods: new items, maps and quality of life.", genre: "Co-op horror", hue: 20, loaders: ["BepInEx"], versions: ["Latest", "Previous", "Beta"], official: "https://store.steampowered.com/app/3241660/REPO/" },
   { slug: "peak", steam: 3527290, name: "PEAK", tagline: "Co-op climbing mods for you and your friends.", genre: "Co-op climbing", hue: 200, loaders: ["BepInEx"], versions: ["Latest", "Previous", "Beta"], official: "https://store.steampowered.com/app/3527290/PEAK/" },
@@ -22,6 +22,7 @@ export async function seedGames(d: Database) {
     ON CONFLICT(slug) DO UPDATE SET name=excluded.name,tagline=excluded.tagline,genre=excluded.genre,hue=excluded.hue,loaders=excluded.loaders,versions=excluded.versions,official_url=excluded.official_url,icon=COALESCE(excluded.icon,games.icon),banner=COALESCE(excluded.banner,games.banner)`)
     .run(g.slug, g.name, g.tagline, g.genre, g.hue, JSON.stringify(g.loaders), JSON.stringify(g.versions), g.official, art(g.slug, "icon"), art(g.slug, "banner"));
   for (const g of SEED_GAMES) if (g.steam) await d.prepare("UPDATE games SET steam_id=? WHERE slug=? AND steam_id IS NULL").run(g.steam, g.slug);
+  for (const g of SEED_GAMES) if (g.wikidata) await d.prepare("UPDATE games SET wikidata_id=? WHERE slug=? AND wikidata_id IS NULL").run(g.wikidata, g.slug);
 }
 
 /** One time, reversible-by-backup removal of everything that came from scraping external platforms

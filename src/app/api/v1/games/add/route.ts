@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     const g = await lookupGame(str(b.source, 10), str(b.id, 20));
     if (!g) return fail("That is not a game we can add");
     const r = await addGame(g, isStaff(u));
-    if (!r.existed && g.source === "steam") await refreshGameArt(db(), [{ slug: r.slug, steam: Number(g.id) }]);
+    if (!r.existed) await refreshGameArt(db(), [{ slug: r.slug, ...(g.source === "steam" ? { steam: Number(g.id) } : { wikidata: g.id }) }]);
     return json(r, r.existed ? 200 : 201);
   } catch (e) { return fail(e instanceof Error ? e.message : "Could not add the game", 502); }
 }
